@@ -5,6 +5,8 @@ struct TaskItem: Codable, Hashable {
   let title, course, url: String
   let due: Double?
   let draft: Bool
+  var statusUnknown: Bool? = nil
+  var courseLine: String { statusUnknown == true ? "מצב הגשה לא ידוע · " + course : course }
   var destination: URL? {
     guard let u = URL(string: url), u.scheme == "https", u.host == "moodle.runi.ac.il" else {
       return nil

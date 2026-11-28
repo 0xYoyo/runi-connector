@@ -68,6 +68,36 @@ class Connector:
         return "\n".join(x["text"] for x in reply["content"] if x.get("type") == "text")
 
 
+def require_current_year(client, now):
+    year = now.year + int(now.month >= 8)
+    base = f"https://moodle.runi.ac.il/{year}"
+    status = client.tool("connector_status")
+    if f"Moodle signed in ({base})" not in status:
+        raise ValueError("current Moodle academic year unavailable")
+    return base
+
+
+def submission_status(client, course_id, title, date):
+    try:
+        feedback = client.tool(
+            "get_assignment_feedback", course=course_id, assignment=title
+        )
+    except RuntimeError:
+        return "unknown"
+    # The connector matches a substring. Only use the exact assignment block.
+    for block in re.split(r"(?m)^## ", feedback)[1:]:
+        header, _, rest = block.partition("\n")
+        if header != f"{title} (due {date})":
+            continue
+        state = re.match(r"Submission: ([^,·\n]+)", rest)
+        grade = re.search(r"^Grade: (.+)$", rest, re.M)
+        if state and grade:
+            if grade.group(1).strip() != "not graded yet":
+                return "graded"
+            return state.group(1).strip()
+    return "unknown"
+
+
 def get_tasks(client):
     roster = client.tool("list_courses")
     if "'s courses (" not in roster:
@@ -75,6 +105,8 @@ def get_tasks(client):
     courses = re.findall(
         r"^- (.+) \| course no\. (.*?) \| moodle id (\d+)$", roster, re.M
     )
+    now = dt.datetime.now(TZ)
+    base = require_current_year(client, now)
     events = client.tool("get_upcoming_deadlines", days=120)
     if not events.startswith(("Due in the next", "Nothing due in the next")):
         raise ValueError("calendar")
@@ -82,38 +114,29 @@ def get_tasks(client):
     for date, course, title, url in re.findall(
         r"^- (.+?) — (.*?): (.*?) \((https://[^ )]+)\)$", events, re.M
     ):
-        if url.startswith("https://moodle.runi.ac.il/"):
+        if url.startswith(base + "/"):
             calendar.setdefault(
                 (timestamp(date), key(re.sub(r" is due$", "", title))), []
             ).append((course, url))
     tasks = []
-    now = dt.datetime.now(TZ).timestamp()
     for fullname, number, course_id in courses:
-        report = client.tool("get_assignment_feedback", course=course_id)
-        if report.startswith("No matching assignments"):
+        report = client.tool("get_assignments", course=course_id)
+        if report.endswith(" has no Moodle assignments yet."):
             continue
-        blocks = re.split(r"(?m)^## ", report)[1:]
-        if not blocks:
-            raise ValueError("submission status")
-        for block in blocks:
-            match = re.match(r"(.+) \(due (.+)\)\nSubmission: ([^,·\n]+)", block)
-            if not match:
-                raise ValueError("assignment format")
-            title, date, status = match.groups()
-            if status.strip() == "submitted" or re.search(
-                r"^Grade: (?!not graded yet)[^\n]+", block, re.M
-            ):
-                continue
+        assignments = re.findall(r"^## (.+)\nDue: (.+)$", report, re.M)
+        if not assignments:
+            raise ValueError("course assignments unavailable")
+        for title, date in assignments:
             due = None if date == "no date" else timestamp(date)
-            if due is not None and due <= now:
+            if due is not None and due <= now.timestamp():
+                continue
+            status = submission_status(client, course_id, title, date)
+            if status in ("submitted", "graded"):
                 continue
             entries = calendar.get((due, key(title)), [])
             course, url = entries[0] if len(entries) == 1 else (fullname, "")
             if not url:
-                year = int(dt.datetime.now(TZ).year) + int(
-                    dt.datetime.now(TZ).month >= 8
-                )
-                url = f"https://moodle.runi.ac.il/{year}/course/view.php?id={course_id}"
+                url = f"{base}/course/view.php?id={course_id}"
             tasks.append(
                 dict(
                     title=title,
@@ -122,9 +145,11 @@ def get_tasks(client):
                     number=number,
                     due=due,
                     url=url,
-                    draft=status.strip() == "draft",
+                    draft=status == "draft",
+                    statusUnknown=status == "unknown",
                 )
             )
+    require_current_year(client, now)
     return sorted(
         tasks, key=lambda x: x["due"] if x["due"] is not None else float("inf")
     )

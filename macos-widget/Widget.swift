@@ -41,7 +41,7 @@ struct Face: View {
       } else if family == .systemSmall, let first = items.first {
         Spacer(minLength: 1)
         Text(verbatim: first.title).font(.system(size: 16, weight: .semibold)).lineLimit(2)
-        Text(verbatim: first.course).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(
+        Text(verbatim: first.courseLine).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(
           2)
         deadline(first.due, alignment: .leading)
       } else {
@@ -90,7 +90,7 @@ struct Face: View {
     HStack {
       VStack(alignment: .leading, spacing: 0) {
         Text(verbatim: item.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-        Text(verbatim: item.course).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(
+        Text(verbatim: item.courseLine).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(
           1)
       }
       Spacer(minLength: 3)

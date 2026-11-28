@@ -50,6 +50,12 @@ jobs:
     needs: package
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the IANA time zone data for Python on Windows
+        run: python -m pip install tzdata==2025.2
+      - name: Test widget refresh logic with synthetic connector replies
+        working-directory: macos-widget
+        run: python -m unittest discover -s tests -v
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
