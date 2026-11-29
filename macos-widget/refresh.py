@@ -7,6 +7,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -37,9 +38,16 @@ def timestamp(value):
 
 class Connector:
     def __init__(self):
-        node = Path(__file__).with_name("node-path").read_text(encoding="utf8").strip()
+        if getattr(sys, "frozen", False):
+            helpers = Path(sys.executable).parent
+            command = [helpers / "node", helpers.parent / "Resources/connector.cjs"]
+        else:
+            node = (
+                Path(__file__).with_name("node-path").read_text(encoding="utf8").strip()
+            )
+            command = [node, str(ROOT)]
         self.proc = subprocess.Popen(
-            [node, str(ROOT)],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -286,6 +294,16 @@ if __name__ == "__main__":
             ),
         )
         client.send(dict(method="notifications/initialized"))
+        if sys.argv[1:] == ["--connect"]:
+            reply = client.tool("connect_account")
+            url = re.search(r"http://127\.0\.0\.1:\d+/\?k=[a-f0-9]{32}\b", reply)
+            if not url:
+                raise ValueError("connector did not return its local sign-in page")
+            print(url.group(), flush=True)
+            # Hold the setup server for both login steps until the host closes stdin.
+            signal.alarm(1800)
+            sys.stdin.readline()
+            raise SystemExit(0)
         status = client.tool("connector_status").splitlines()
         if not any(line.startswith("Reichman: login saved") for line in status):
             # Replace the last personal snapshot when credentials are removed or rejected.
@@ -312,3 +330,4 @@ if __name__ == "__main__":
         )
     finally:
         client.proc.terminate()
+        client.proc.wait()

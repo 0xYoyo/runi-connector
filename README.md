@@ -48,7 +48,7 @@ Both installs run the same npm package; the .mcpb is just the double-click wrapp
 
 ## Optional macOS desktop widget
 
-On macOS 14 or later, add upcoming Moodle deadlines to your desktop through **Edit Widgets**. The medium widget can also show a relevant Piazza update when Piazza is connected. The widget is a separate, opt-in installation from source. [Build and install the macOS widget](macos-widget/README.md).
+On macOS 14 or later, add upcoming Moodle deadlines to your desktop through **Edit Widgets**. The medium widget can also show a relevant Piazza update when Piazza is connected. The optional per-user installer includes the connector and its runtimes. [Install the widget or build a signed installer](macos-widget/README.md).
 
 ## What it can do
 

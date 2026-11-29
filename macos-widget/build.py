@@ -15,8 +15,8 @@ APP_NAME = "Reichman Courses.app"
 HOST_ID = "local.reichman.studentdesk"
 AGENT = "local.reichman.widget-refresh"
 # Independent of the npm/MCPB release version.
-VERSION = "2.4"
-BUILD_NUMBER = "6"
+VERSION = "2.5"
+BUILD_NUMBER = "7"
 
 
 def run(*args):
@@ -74,16 +74,28 @@ def compile_target(bundle, executable, identifier, extension=False):
     )
 
 
-def build(node):
-    app = BUILD / APP_NAME
+def sign(path, identity=None, entitlements=None, *, hardened=False):
+    options = ["--options", "runtime"] if identity or hardened else []
+    if identity:
+        options.append("--timestamp")
+    if entitlements:
+        options.extend(["--entitlements", entitlements])
+    run("codesign", "--force", "--sign", identity or "-", *options, path)
+
+
+def build(node=None, *, app=None, prepare_runtime=None, identity=None):
+    app = app or BUILD / APP_NAME
     widget = app / "Contents/PlugIns/CoursesWidget.appex"
     compile_target(app, "Courses", HOST_ID)
     compile_target(widget, "CoursesWidget", HOST_ID + ".widget", extension=True)
     resources = app / "Contents/Resources"
     resources.mkdir(exist_ok=True)
-    shutil.copyfile(SOURCE / "refresh.py", resources / "refresh.py")
-    # GUI processes have a limited PATH, particularly with nvm or Homebrew.
-    (resources / "node-path").write_text(node, encoding="utf8")
+    if prepare_runtime:
+        prepare_runtime(app)
+    else:
+        shutil.copyfile(SOURCE / "refresh.py", resources / "refresh.py")
+        # GUI processes have a limited PATH, particularly with nvm or Homebrew.
+        (resources / "node-path").write_text(node, encoding="utf8")
     entitlements = BUILD / "widget.entitlements"
     plist(
         entitlements,
@@ -94,8 +106,8 @@ def build(node):
             ],
         },
     )
-    run("codesign", "--force", "--sign", "-", "--entitlements", entitlements, widget)
-    run("codesign", "--force", "--sign", "-", app)
+    sign(widget, identity, entitlements, hardened=bool(prepare_runtime))
+    sign(app, identity, hardened=bool(prepare_runtime))
     run("codesign", "--verify", "--deep", "--strict", app)
     return app
 
