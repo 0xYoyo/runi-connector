@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { isPdf, isTextLike, pdfToText, truncate } from "./documents";
+import { isPdf, isTextLike, MAX_TEXT_CHARS, pdfToText, truncate } from "./documents";
 import { matchCourse, MoodleClient, MoodleSessionExpired, type MoodleCourse } from "./moodle";
 import { cachedSyllabus, sectionIdsForCourse } from "./syllabi";
 import { registerMoodleExtras } from "./moodle-extras";
@@ -673,14 +673,32 @@ export function buildServer(
       {
         title: "Read a lecture transcript",
         description:
-          "Returns the transcript of a Panopto recording (with timestamps), so you can answer questions about what was said or find a link to the right moment. Pass the recording id from search_lectures.",
-        inputSchema: { recording_id: z.string().describe("The recording id from search_lectures") },
+          "Returns the transcript of a Panopto recording (with timestamps), so you can answer questions about what was said or find a link to the right moment. Pass the recording id from search_lectures. Long lectures come in parts: when the result ends with a next offset, call again with that offset to read the rest, until the whole recording is read.",
+        inputSchema: {
+          recording_id: z.string().describe("The recording id from search_lectures"),
+          offset: z.number().int().min(0).optional().describe("Character to start from (default 0). Use the next offset a previous call returned."),
+        },
         annotations: readOnly,
       },
-      safe(async ({ recording_id }: { recording_id: string }) => {
+      safe(async ({ recording_id, offset }: { recording_id: string; offset?: number }) => {
         const srt = await panopto.transcript(recording_id);
         if (!srt) return text("This recording has no transcript available.");
-        return text(`${panopto.viewerLink(recording_id)}\n\n${truncate(toText(srt))}`);
+        const full = toText(srt);
+        const start = Math.min(offset ?? 0, full.length);
+        // Cut at a line break so a timestamped line is never split between two parts.
+        let end = Math.min(start + MAX_TEXT_CHARS, full.length);
+        if (end < full.length) {
+          const lineEnd = full.lastIndexOf("\n", end);
+          if (lineEnd > start) end = lineEnd + 1;
+        }
+        const part = full.slice(start, end);
+        const note =
+          end < full.length
+            ? `\n\n[Part: characters ${start.toLocaleString()}–${end.toLocaleString()} of ${full.length.toLocaleString()}. Call again with offset=${end} for the rest.]`
+            : start > 0
+              ? `\n\n[Last part: characters ${start.toLocaleString()}–${end.toLocaleString()} of ${full.length.toLocaleString()}.]`
+              : "";
+        return text(`${panopto.viewerLink(recording_id)}\n\n${part}${note}`);
       }),
     );
   }
