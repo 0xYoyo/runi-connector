@@ -46,7 +46,8 @@ const icon = join(root, "extension", "icon.png");
 if (existsSync(icon)) cpSync(icon, join(staging, "icon.png"));
 
 // 3. Zip the staging folder into a .mcpb (a .mcpb is just a zip).
-execFileSync("zip", ["-r", "-q", outFile, "manifest.json", "server", ...(existsSync(icon) ? ["icon.png"] : [])], {
+// --no-zip: only the npm package is needed (Windows has no zip program).
+if (!process.argv.includes("--no-zip")) execFileSync("zip", ["-r", "-q", outFile, "manifest.json", "server", ...(existsSync(icon) ? ["icon.png"] : [])], {
   cwd: staging,
 });
 

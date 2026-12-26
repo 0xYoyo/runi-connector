@@ -23,7 +23,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build:ext
+      - run: npm run build:ext -- --no-zip
       - run: npm pack --ignore-scripts --pack-destination "${{ runner.temp }}"
 
       - name: Mac, no Node.js
