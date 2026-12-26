@@ -390,7 +390,11 @@ export function buildServer(
         if (!course) return failure("Give the course too when `file` is a name rather than a URL.");
         const found = await resolveCourse(course);
         const modules = (await contents(found.id)).flatMap((s) => s.modules);
-        const files = modules.flatMap((m) => (m.contents ?? []).filter((c) => c.type === "file").map((c) => ({ file: c, title: m.name })));
+        const files: Array<{ file: { filename: string; fileurl: string }; title: string }> = modules.flatMap((m) =>
+          (m.contents ?? []).filter((c) => c.type === "file").map((c) => ({ file: c, title: m.name })),
+        );
+        // Files attached to an assignment aren't part of the course contents.
+        for (const a of await assignmentsOf(found.id)) for (const f of a.introattachments ?? []) files.push({ file: f, title: a.name });
         const needle = file.toLowerCase();
         // By file name first, then by the activity's title as shown on the course page.
         const match = (files.find((f) => f.file.filename.toLowerCase().includes(needle)) ?? files.find((f) => f.title.toLowerCase().includes(needle)))?.file;

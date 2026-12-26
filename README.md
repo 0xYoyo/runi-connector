@@ -15,20 +15,22 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 ## Install
 
-Open the **Claude** or **ChatGPT** app on your computer and send:
+Open the **ChatGPT** app on your computer, choose **Work** at the top, and send the line for the app you want it in:
 
-> Install this for me: https://github.com/0xYoyo/runi-connector
+> Install this in Claude: https://github.com/0xYoyo/runi-connector
+
+> Install this in ChatGPT: https://github.com/0xYoyo/runi-connector
 
 *(Assistants: follow [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md).)*
 
-When it's done, start a new chat and ask *"What's due this week?"* A sign-in page opens once.
+Then quit that app completely, reopen it, and ask *"What's due this week?"* A sign-in page opens once.
 
-If ChatGPT can't install it or doesn't see it, switch to **Work** at the top of the app.
+In Claude it works in every chat. In ChatGPT it works in **Work**, not yet in Chat ([a ChatGPT bug](https://github.com/openai/codex/issues/38162)).
 
 **Update:** send the same message again. Nothing updates by itself, on purpose.
 **Remove:** ask the same assistant to remove it.
 
-### Install it in Claude yourself
+### No ChatGPT app? Install it in Claude yourself
 
 Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click Install.
 

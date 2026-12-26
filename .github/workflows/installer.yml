@@ -33,7 +33,8 @@ jobs:
           export RUNI_PACKAGE="$(ls "$RUNNER_TEMP"/reichman-courses-connector-*.tgz)"
           export PATH=/usr/bin:/bin:/usr/sbin:/sbin
           if command -v node; then echo "Node.js is still on the PATH"; exit 1; fi
-          cat install.sh | sh
+          cat install.sh | sh -s -- claude
+          if [ -e "$HOME/.codex/config.toml" ]; then echo "installed in an app that wasn't named"; exit 1; fi
           cat install.sh | sh | tee second.txt
           if grep "Getting Node.js" second.txt; then echo "downloaded twice"; exit 1; fi
           "$HOME/Library/Application Support/runi-connector/node/bin/node" scripts/check-install.mjs own-node
@@ -51,6 +52,10 @@ jobs:
           $env:RUNI_PACKAGE = (Get-ChildItem $env:RUNNER_TEMP -Filter 'reichman-courses-connector-*.tgz').FullName
           $env:PATH = "$bin;$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
           if (Get-Command node -ErrorAction SilentlyContinue) { throw 'Node.js is still on the PATH' }
+          $env:RUNI_APPS = 'claude'
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          if (Test-Path (Join-Path $env:USERPROFILE '.codex\config.toml')) { throw "installed in an app that wasn't named" }
+          $env:RUNI_APPS = ''
           Get-Content -Raw install.ps1 | Invoke-Expression
           & (Join-Path $env:APPDATA 'runi-connector\node\node.exe') scripts/check-install.mjs own-node
           if ($LASTEXITCODE) { throw 'check failed' }

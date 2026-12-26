@@ -107,62 +107,83 @@ function unregisterClaudeDesktop() {
   }
 }
 
-export function install(selfPath: string): { claudeDesktop: DesktopResult; claudeCode: boolean } {
-  // 1. A stable copy of the program (npx's own copy lives in a cache that can be cleared).
+const APPS = ["claude", "chatgpt", "claude-code"] as const;
+type App = (typeof APPS)[number];
+
+/** Adds the connector to the chosen apps and returns one line per app for the user. */
+export function install(selfPath: string, apps: readonly App[] = APPS): string[] {
+  // A stable copy of the program (npx's own copy lives in a cache that can be cleared).
   const appDir = join(dataDir(), "app");
   mkdirSync(appDir, { recursive: true, mode: 0o700 });
   const stable = join(appDir, "runi-connector.js");
   copyFileSync(selfPath, stable);
+  const lines: string[] = [];
 
-  // 2. Register it with ChatGPT / Codex.
-  const configPath = codexConfigPath();
-  mkdirSync(join(configPath, ".."), { recursive: true });
-  const existing = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
-  const block = [
-    `[mcp_servers.${SERVER_NAME}]`,
-    `command = ${tomlString(process.execPath)}`,
-    `args = [${tomlString(stable)}]`,
-    `startup_timeout_sec = 30`,
-  ].join("\n");
-  const base = withoutOurServer(existing);
-  writeFileSync(configPath, (base ? `${base}\n\n` : "") + block + "\n");
+  if (apps.includes("claude")) {
+    lines.push(
+      {
+        added: "✓ Claude app",
+        already: "✓ Claude app (already installed there from the .mcpb file; update it the same way)",
+        "not installed": "- Claude app: not found on this computer",
+        unreadable: "✗ Claude app: its settings file couldn't be read, so it was left alone. Use the .mcpb file instead",
+      }[registerClaudeDesktop(process.execPath, [stable])],
+    );
+  }
 
-  // 3. And with Claude Code, if it's installed.
-  const claudeCode = registerClaudeCode(process.execPath, [stable]);
+  if (apps.includes("chatgpt")) {
+    const configPath = codexConfigPath();
+    mkdirSync(join(configPath, ".."), { recursive: true });
+    const existing = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
+    const block = [
+      `[mcp_servers.${SERVER_NAME}]`,
+      `command = ${tomlString(process.execPath)}`,
+      `args = [${tomlString(stable)}]`,
+      `startup_timeout_sec = 30`,
+    ].join("\n");
+    const base = withoutOurServer(existing);
+    writeFileSync(configPath, (base ? `${base}\n\n` : "") + block + "\n");
+    lines.push("✓ ChatGPT app (Work and Codex)");
+  }
 
-  // 4. And with the Claude desktop app (regular chats).
-  return { claudeDesktop: registerClaudeDesktop(process.execPath, [stable]), claudeCode };
+  if (apps.includes("claude-code")) {
+    if (registerClaudeCode(process.execPath, [stable])) lines.push("✓ Claude Code");
+    else if (apps.length < APPS.length) lines.push("- Claude Code: not found on this computer");
+  }
+  return lines;
 }
 
-export function uninstall(): void {
-  const configPath = codexConfigPath();
-  if (existsSync(configPath)) writeFileSync(configPath, withoutOurServer(readFileSync(configPath, "utf8")) + "\n");
-  runClaude(["mcp", "remove", SERVER_NAME, "--scope", "user"]);
-  unregisterClaudeDesktop();
+export function uninstall(apps: readonly App[] = APPS): void {
+  if (apps.includes("chatgpt")) {
+    const configPath = codexConfigPath();
+    if (existsSync(configPath)) writeFileSync(configPath, withoutOurServer(readFileSync(configPath, "utf8")) + "\n");
+  }
+  if (apps.includes("claude-code")) runClaude(["mcp", "remove", SERVER_NAME, "--scope", "user"]);
+  if (apps.includes("claude")) unregisterClaudeDesktop();
 }
 
-/** Handles `install` / `uninstall`; returns true if it did (and the process should exit). */
+/** Handles `install [apps]` / `uninstall [apps]`; returns true if it did (and the process should exit). */
 export function runCli(argv: string[], selfPath: string): boolean {
   const command = argv[2];
+  if (command !== "install" && command !== "uninstall") return false;
+  const names = argv.slice(3).map((name) => name.toLowerCase());
+  const unknown = names.filter((name) => !(APPS as readonly string[]).includes(name));
+  if (unknown.length) {
+    process.stderr.write(`Unknown app: ${unknown.join(", ")}. Choose from: ${APPS.join(", ")}. Nothing was changed.\n`);
+    process.exitCode = 1;
+    return true;
+  }
+  const apps = names.length ? (names as App[]) : APPS;
   if (command === "install") {
-    const { claudeDesktop, claudeCode } = install(selfPath);
-    const line = {
-      added: "✓ Claude app",
-      already: "✓ Claude app (already installed there from the .mcpb file; update it the same way)",
-      "not installed": "- Claude app: not found on this computer",
-      unreadable: "✗ Claude app: its settings file couldn't be read, so it was left alone. Use the .mcpb file instead",
-    }[claudeDesktop];
     process.stdout.write(
-      `Reichman Courses is set up in:\n${line}\n✓ ChatGPT app (Work and Codex)\n${claudeCode ? "✓ Claude Code\n" : ""}\n` +
-        `Now quit those apps completely, reopen them, and ask: "What's due this week?"\n` +
+      `Reichman Courses:\n${install(selfPath, apps).join("\n")}\n\n` +
+        `Now quit the app completely, reopen it, and ask: "What's due this week?"\n` +
         `The first time, a sign-in page opens in your browser.\n`,
     );
-    return true;
+  } else {
+    uninstall(apps);
+    process.stdout.write(
+      `Removed Reichman Courses from: ${apps.join(", ")}. If it was installed in Claude from the .mcpb file, remove that in Claude's settings. The saved login stays on this computer.\n`,
+    );
   }
-  if (command === "uninstall") {
-    uninstall();
-    process.stdout.write(`Removed Reichman Courses from Claude and ChatGPT (if you installed the .mcpb file, remove that in Claude's settings). Ask Claude/ChatGPT to "forget my Reichman data" first if you also want your saved login deleted.\n`);
-    return true;
-  }
-  return false;
+  return true;
 }

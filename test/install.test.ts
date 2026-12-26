@@ -71,4 +71,20 @@ describe("install for ChatGPT / Codex", () => {
     expect(run("install")).toContain("already installed");
     expect(read()).toEqual({});
   });
+
+  it.skipIf(!existsSync(BUNDLE))("installs and removes only in the apps that were named", () => {
+    const desktop = mkdtempSync(join(tmpdir(), "claude-"));
+    const codexHome = mkdtempSync(join(tmpdir(), "codex-"));
+    const env = { ...process.env, CODEX_HOME: codexHome, RUNI_DATA_DIR: mkdtempSync(join(tmpdir(), "runi-data-")), RUNI_CLAUDE_BIN: "/nonexistent", RUNI_CLAUDE_DESKTOP_DIR: desktop };
+    const run = (...args: string[]) => execFileSync(process.execPath, [BUNDLE, ...args], { env, encoding: "utf8", stdio: "pipe" });
+    const inClaude = () => existsSync(join(desktop, "claude_desktop_config.json")) && readFileSync(join(desktop, "claude_desktop_config.json"), "utf8").includes("reichman");
+    const inChatGpt = () => existsSync(join(codexHome, "config.toml")) && readFileSync(join(codexHome, "config.toml"), "utf8").includes("reichman");
+    expect(() => run("install", "claude", "gemini")).toThrow(/Unknown app: gemini/);
+    expect([inClaude(), inChatGpt()]).toEqual([false, false]);
+    expect(run("install", "claude")).not.toContain("ChatGPT");
+    expect([inClaude(), inChatGpt()]).toEqual([true, false]);
+    run("install", "chatgpt");
+    run("uninstall", "claude");
+    expect([inClaude(), inChatGpt()]).toEqual([false, true]);
+  });
 });

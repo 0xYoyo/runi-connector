@@ -91,6 +91,7 @@ run("more of Moodle", () => {
 
   it("course names are unescaped; files open by their title too", async () => {
     expect(await call("get_course_contents", { course: "77" })).toContain("Recitation 1 - Intro & Toposort");
+    expect(await call("read_course_file", { course: "77", file: "Ex 1 PDF (10).pdf" })).toContain("Ex 1 PDF (10).pdf"); // attached to an assignment
     const byTitle = await call("read_course_file", { course: "77", file: "Toposort" });
     expect(byTitle).toContain("rec1.pdf");
   });

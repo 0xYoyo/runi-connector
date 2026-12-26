@@ -1,5 +1,6 @@
 #!/bin/sh
-# Sets up Reichman Courses on a Mac (or Linux): the Claude app, the ChatGPT app and Claude Code.
+# Sets up Reichman Courses on a Mac (or Linux) in the apps you name: claude, chatgpt, claude-code
+# (all of them if you name none).
 # If Node.js is missing, it is downloaded from nodejs.org, checked, and kept in the connector's own
 # folder. No administrator password, and nothing else on the computer changes.
 set -eu
@@ -15,7 +16,7 @@ main() {
     if [ -x "$data/node/bin/node" ]; then PATH="$data/node/bin:$PATH"; fi
     usable_node || download_node
   fi
-  npx -y --package="${RUNI_PACKAGE:-reichman-courses-connector@latest}" reichman-courses-connector install
+  npx -y --package="${RUNI_PACKAGE:-reichman-courses-connector@latest}" reichman-courses-connector install "$@"
 }
 
 fail() { echo "$1" >&2; exit 1; }
@@ -49,4 +50,4 @@ download_node() {
   PATH="$data/node/bin:$PATH"
 }
 
-main
+main "$@"

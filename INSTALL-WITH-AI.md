@@ -12,29 +12,31 @@ One thing to check: `uname -s` (or `ver` on Windows) shows where your commands r
 
 ## 2. Run one command
 
+Install only in the app they asked for. The names are `claude` (the Claude app), `chatgpt` (the ChatGPT app) and `claude-code`; you can give several. If they didn't say, use the app you're in, and say in one line that you can add it to the others. You can install into another app from here: ChatGPT can add it to the Claude app.
+
 It gets Node.js by itself if it's missing, needs no administrator password, and is safe to run again.
 
-Mac:
+Mac (example for the Claude app):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/0xYoyo/runi-connector/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/0xYoyo/runi-connector/main/install.sh | sh -s -- claude
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/0xYoyo/runi-connector/main/install.ps1 | iex
+$env:RUNI_APPS='claude'; irm https://raw.githubusercontent.com/0xYoyo/runi-connector/main/install.ps1 | iex
 ```
 
 It needs internet access and writes outside the current project folder (the connector's own folder, and the settings of the Claude and ChatGPT apps). If your sandbox blocks that, ask for permission to run it outside the sandbox. You can read the script first: [install.sh](install.sh), [install.ps1](install.ps1).
 
 ## 3. Tell the user
 
-The command prints which apps it set up. Tell the user:
+The command prints where it was installed. Tell the user:
 
-> Done. Start a new chat and ask "What's due this week?" The first time, a sign-in page opens in your browser.
+> Done. Quit the app completely, open it again, and ask "What's due this week?" The first time, a sign-in page opens in your browser.
 
-If the new chat doesn't see it, they quit the app completely and reopen it. Still not there in ChatGPT? Try a chat in **Work**: on 26 December 2026, with a free account, Work saw it and the Chat tab didn't.
+In ChatGPT a new **Work** chat is enough. Its regular Chat tab doesn't receive tools that run on the computer, whoever made them (an open OpenAI bug, [#38162](https://github.com/openai/codex/issues/38162), checked 26 December 2026). Don't reinstall or change settings to fix that; use Work until OpenAI fixes it.
 
 Never ask for their password or type it for them. They enter it only on that page.
 
@@ -42,9 +44,12 @@ Never ask for their password or type it for them. They enter it only on that pag
 
 Say in one sentence what stopped you, then give the shortest way that's left:
 
-- **Claude app:** download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click **Install**. It then works in regular chats. Claude shows a general warning for anything installed from a file.
-- **ChatGPT app:** send the same message in **Work** (at the top of the app), where installing by itself has worked.
+- **They want it in Claude and have the ChatGPT app:** they send "Install this in Claude" with the same link in ChatGPT's **Work** tab. No file, no warning.
+- **They want it in Claude only:** download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click **Install**. Claude shows a general warning for anything installed from a file.
+- **They want it in ChatGPT:** send the same message in the **Work** tab.
+
+Use one way, not two, or the tools appear twice in Claude.
 
 ## Removing it
 
-Run `npx -y reichman-courses-connector uninstall`. If `npx` isn't found, it's in `~/Library/Application Support/runi-connector/node/bin` (Mac) or `%APPDATA%\runi-connector\node` (Windows). If they installed the `.mcpb` file, they remove that in the Claude app's extension settings.
+Run `npx -y reichman-courses-connector uninstall`, followed by the app names if it should go from only some of them. If `npx` isn't found, it's in `~/Library/Application Support/runi-connector/node/bin` (Mac) or `%APPDATA%\runi-connector\node` (Windows). If they installed the `.mcpb` file, they remove that in the Claude app's extension settings.

@@ -1,4 +1,5 @@
-# Sets up Reichman Courses on Windows: the Claude app, the ChatGPT app and Claude Code.
+# Sets up Reichman Courses on Windows in the apps named in $env:RUNI_APPS: claude, chatgpt, claude-code
+# (all of them if it is empty).
 # If Node.js is missing, it is downloaded from nodejs.org, checked, and kept in the connector's own
 # folder. No administrator rights, and nothing else on the computer changes.
 & {
@@ -43,7 +44,8 @@
       }
     }
     $package = if ($env:RUNI_PACKAGE) { $env:RUNI_PACKAGE } else { 'reichman-courses-connector@latest' }
-    & npx.cmd -y "--package=$package" reichman-courses-connector install
+    $apps = @("$env:RUNI_APPS" -split '[\s,]+' | Where-Object { $_ })
+    & npx.cmd -y "--package=$package" reichman-courses-connector install @apps
     if ($LASTEXITCODE -ne 0) { throw 'The setup did not finish.' }
   } finally {
     $env:PATH = $oldPath
