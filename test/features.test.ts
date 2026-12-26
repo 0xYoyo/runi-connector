@@ -66,6 +66,8 @@ run("more of Moodle", () => {
     const fb = await call("get_assignment_feedback", { course: "77" });
     expect(fb).toContain("92.00 / 100.00");
     expect(fb).toContain("Nice proof in Q2");
+    expect(await call("get_forum_discussions", { course: "77" })).toContain("## Q&A Forum");
+    expect(fb).toMatch(/Feedback files: combined\.pdf \([^,]*$/m);
     const quiz = await call("get_quiz_results", { course: "77" });
     expect(quiz).toContain("Best grade: 8/10");
     expect(quiz).toContain("8.00/10");

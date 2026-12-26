@@ -195,7 +195,7 @@ export function startMockReichman(
       if (fn === "mod_forum_get_forums_by_courses")
         return json([
           { id: 501, name: "Announcements", type: "news" },
-          { id: 502, name: "Q&A Forum", type: "general" },
+          { id: 502, name: "Q&amp;A Forum", type: "general" },
         ]);
       if (fn === "mod_forum_get_forum_discussions")
         return json({ discussions: [{ discussion: 9001, subject: `HW1 question (forum ${body.get("forumid")})`, created: 1760000000, userfullname: "Dana", numreplies: 1 }] });
@@ -217,7 +217,7 @@ export function startMockReichman(
           body.get("assignid") === "301"
             ? {
                 lastattempt: { submission: { status: "submitted", timemodified: 1760400000 }, gradingstatus: "graded" },
-                feedback: { gradefordisplay: "92.00 / 100.00", plugins: [{ type: "comments", editorfields: [{ text: "<p>Nice proof in Q2</p>" }] }] },
+                feedback: { gradefordisplay: "92.00 / 100.00", plugins: [{ type: "comments", editorfields: [{ text: "<p>Nice proof in Q2</p>" }] }, { type: "editpdf", fileareas: [{ files: [{ filename: "combined.pdf", fileurl: "https://m/pluginfile.php/1/assignfeedback_editpdf/combined/1/combined.pdf" }, { filename: "image_page0.png", fileurl: "https://m/pluginfile.php/1/assignfeedback_editpdf/pages/1/image_page0.png" }] }] }] },
               }
             : { lastattempt: { submission: { status: "new", timemodified: 0 }, gradingstatus: "notgraded" } },
         );

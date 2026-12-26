@@ -204,9 +204,12 @@ export function findFiles(files: LibraryFile[], query: string): LibraryFile[] {
   const wanted = words(query).map((w) => SAME_WORDS.find((group) => group.includes(w)) ?? [w]);
   if (wanted.length === 0) return [];
   return files.filter((f) => {
-    const have = words(f.path);
-    // Short words must match whole ("sol" isn't "console"); longer ones may be part of a word (מבחן in המבחן).
-    return wanted.every((names) => names.some((n) => have.some((h) => (n.length <= 3 ? h === n : h.includes(n)))));
+    // Names as written, and split at capitals (MidTest = mid, test).
+    const have = [...words(f.path), ...words(f.path.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"))];
+    // Short words must match whole ("sol" isn't "console"); longer ones may be part of a word (מבחן in המבחן),
+    // except "test", which would also find "shortest" and "latest".
+    const matches = (n: string, h: string) => (n.length <= 3 ? h === n : n.startsWith("test") ? h.startsWith(n) : h.includes(n));
+    return wanted.every((names) => names.some((n) => have.some((h) => matches(n, h))));
   });
 }
 

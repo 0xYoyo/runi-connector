@@ -541,7 +541,7 @@ export function buildServer(
       if (assignments.length === 0) return text(`${found.fullname} has no Moodle assignments yet.`);
       const lines = assignments
         .sort((a, b) => a.duedate - b.duedate)
-        .map((a) => `## ${a.name}\nDue: ${formatDate(a.duedate)}\n${htmlToText(a.intro).slice(0, 1500)}`);
+        .map((a) => `## ${htmlToText(a.name)}\nDue: ${formatDate(a.duedate)}\n${htmlToText(a.intro).slice(0, 1500)}`);
       return text(`${found.fullname} — assignments\n\n${lines.join("\n\n")}`);
     }),
   );
@@ -606,7 +606,7 @@ export function buildServer(
       const posts = result.discussions.map(
         (d) => `## ${d.subject}\n${formatDate(d.created)} — ${d.userfullname}\n${htmlToText(d.message).slice(0, 2000)}`,
       );
-      return text(`${found.fullname} — ${news.name}\n\n${posts.join("\n\n")}`);
+      return text(`${found.fullname} — ${htmlToText(news.name)}\n\n${posts.join("\n\n")}`);
     }),
   );
 

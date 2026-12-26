@@ -2,21 +2,22 @@
 
 The user wants this connector installed. Do it for them. They may not know what a terminal is, so don't give them commands to run, and keep what you say short.
 
-## 1. Can you run commands on the user's own computer?
+## 1. Do your commands run directly on the user's computer?
 
-Claude Code (including the Code tab in the Claude app) and Codex (in the ChatGPT app) can. A cloud sandbox or a Linux virtual machine is **not** the user's computer: if `uname` says Linux and they don't use Linux, the answer is no.
+Check instead of assuming; the apps change. Run `uname -s` (or `ver` on Windows).
 
-**Yes:** go to step 2.
+- `Darwin` on a Mac, or Windows itself: **yes**, go to step 2. This is the case in Claude Code, in the **Code** tab of the Claude app (local, not cloud), and in **Codex** in the ChatGPT app.
+- `Linux` when they use a Mac or Windows, or you can't run commands: **no**. You're in the cloud or in an isolated virtual machine, even if you can read some of their folders. Installing there does nothing for them.
 
-**No, and they use Claude:** send them this, then stop:
+**If no, and they use Claude,** send them this, then stop:
 
 > 1. Download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb).
 > 2. Double-click it and click **Install**. Claude shows a general warning for anything installed from a file.
 > 3. Ask me "What's due this week?" A sign-in page opens in your browser.
 
-This needs the Claude app on a Mac or Windows computer. It doesn't work on a phone or in the browser.
+This needs the Claude app on a Mac or Windows computer.
 
-**No, and they use ChatGPT:** ask them to open **Codex** in the ChatGPT app on their computer and send the same message there.
+**If no, and they use ChatGPT,** ask them to open the ChatGPT app on their computer, choose **Codex** from the menu, and send the same message there.
 
 ## 2. Run one command
 

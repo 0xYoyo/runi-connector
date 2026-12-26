@@ -186,6 +186,9 @@ describe("the library", () => {
   it("finds files by words in either language, and folders by course name", () => {
     const files = ["P/מבחן מועד ב פתרון.pdf", "P/2024_Test_Moed_A_Sol.pdf", "P/console output.txt", "P/Moed2025.pdf"].map((path) => ({ path, size: 1, modified: "" }) as LibraryFile);
     expect(findFiles(files, "exam solution").map((f) => f.path)).toEqual(["P/מבחן מועד ב פתרון.pdf", "P/2024_Test_Moed_A_Sol.pdf"]);
+    const names = ["L/04 - ShortestPaths.pdf", "L/MidTest.pdf", "L/tests 2020.pdf"].map((path) => ({ ...files[0], path }));
+    expect(findFiles(names, "exam").map((f) => f.path)).toEqual(["L/MidTest.pdf", "L/tests 2020.pdf"]);
+    expect(findFiles(names, "shortestpaths")).toHaveLength(1);
     expect(findFiles(files, "exam 2025").map((f) => f.path)).toEqual(["P/Moed2025.pdf"]);
     expect(matchFolders([PROB, `${PROB}/old probability`, "To sort/Probability 2021"], "probability")).toEqual([PROB, "To sort/Probability 2021"]);
   });

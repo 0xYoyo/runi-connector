@@ -154,14 +154,14 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
         "mod_forum_get_forums_by_courses",
         { courseids: [found.id] },
       );
-      const chosen = forum ? forums.filter((f) => f.name.toLowerCase().includes(forum.toLowerCase())) : forums;
+      const chosen = forum ? forums.filter((f) => htmlToText(f.name).toLowerCase().includes(forum.toLowerCase())) : forums;
       if (chosen.length === 0) return text(`No forum${forum ? ` matching "${forum}"` : ""} in ${found.fullname}.`);
       const out: string[] = [found.fullname];
       for (const f of chosen) {
         const result = await ctx.moodle().call<{
           discussions: Array<{ discussion: number; subject: string; created: number; userfullname: string; numreplies?: number; timemodified?: number }>;
         }>("mod_forum_get_forum_discussions", { forumid: f.id, page: 0, perpage: limit });
-        out.push(`\n## ${f.name}${f.type === "news" ? " (announcements)" : ""} — forum id ${f.id}`);
+        out.push(`\n## ${htmlToText(f.name)}${f.type === "news" ? " (announcements)" : ""} — forum id ${f.id}`);
         if (result.discussions.length === 0) out.push("(no discussions)");
         for (const d of result.discussions) {
           out.push(`- [discussion ${d.discussion}] ${d.subject} — ${d.userfullname}, ${formatDate(d.created)}${d.numreplies ? `, ${d.numreplies} replies` : ""}`);
@@ -221,9 +221,11 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
           .flatMap((p) => (p.editorfields ?? []).map((e) => htmlToText(e.text)))
           .filter(Boolean)
           .join(" ");
-        const feedbackFiles = (status.feedback?.plugins ?? []).flatMap((p) => (p.fileareas ?? []).flatMap((f) => f.files ?? []));
+        // Moodle also lists its own page images and stamps for a marked-up PDF; only the PDFs matter.
+        const feedbackFiles = (status.feedback?.plugins ?? []).flatMap((p) => (p.fileareas ?? []).flatMap((f) => f.files ?? []))
+          .filter((f) => !/\/assignfeedback_editpdf\/(pages|readonlypages|stamps)\//.test(f.fileurl));
         out.push(
-          `\n## ${a.name} (due ${formatDate(a.duedate)})\n` +
+          `\n## ${htmlToText(a.name)} (due ${formatDate(a.duedate)})\n` +
             `Submission: ${sub ? `${sub.status}${sub.timemodified ? `, last changed ${formatDate(sub.timemodified)}` : ""}` : "none"}` +
             `${status.lastattempt?.gradingstatus ? ` · grading: ${status.lastattempt.gradingstatus}` : ""}\n` +
             `Grade: ${htmlToText(status.feedback?.gradefordisplay) || "not graded yet"}` +
@@ -271,7 +273,7 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
           (t) => `  - attempt ${t.attempt}: ${t.state}${t.sumgrades !== null && q.sumgrades ? `, ${((t.sumgrades / q.sumgrades) * q.grade).toFixed(2)}/${q.grade}` : ""}${t.timefinish ? `, ${formatDate(t.timefinish)}` : ""}`,
         );
         out.push(
-          `\n## ${q.name}${q.timeclose ? ` (closes ${formatDate(q.timeclose)})` : ""}\n` +
+          `\n## ${htmlToText(q.name)}${q.timeclose ? ` (closes ${formatDate(q.timeclose)})` : ""}\n` +
             `Best grade: ${best.hasgrade ? `${best.grade}/${q.grade}` : "none yet"}${feedback ? `\nFeedback: ${feedback}` : ""}\n` +
             (lines.length ? lines.join("\n") : "  (no attempts)"),
         );
@@ -443,7 +445,7 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
         const loaded: Array<{ name: string; bytes: Uint8Array }> = [];
         for (const path of files ?? []) loaded.push(await readLocalFile(path));
         const preview =
-          `Submit to "${target.name}" in ${found.fullname} (due ${formatDate(target.duedate)}):\n` +
+          `Submit to "${htmlToText(target.name)}" in ${found.fullname} (due ${formatDate(target.duedate)}):\n` +
           loaded.map((f) => `- file: ${f.name} (${Math.round(f.bytes.byteLength / 1024)} KB)`).join("\n") +
           (onlineText ? `\n- text: ${onlineText.slice(0, 300)}${onlineText.length > 300 ? "…" : ""}` : "") +
           `\nThis replaces any draft you have there and submits it for grading.`;
@@ -463,7 +465,7 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
             .call<Array<{ item?: string; message?: string }>>("mod_assign_submit_for_grading", { assignmentid: target.id, acceptsubmissionstatement: 1 })
             .catch((error) => [{ message: (error as Error).message }]);
           const warnings = (submitted ?? []).map((w) => w.message).filter(Boolean);
-          return `Submitted to "${target.name}".${warnings.length ? ` Moodle notes: ${warnings.join("; ")}` : ""} Check with get_assignment_feedback.`;
+          return `Submitted to "${htmlToText(target.name)}".${warnings.length ? ` Moodle notes: ${warnings.join("; ")}` : ""} Check with get_assignment_feedback.`;
         });
         return text(`${preview}\n\nNOT submitted yet. Show this to the student. If they approve, call confirm_action with code ${code}.`);
       }),
@@ -503,12 +505,12 @@ export function registerMoodleExtras(server: McpServer, ctx: ExtrasContext) {
       }
       if (!subject || !forum) return failure("For a new discussion give `forum` and `subject` (or `reply_to_discussion`).");
       const forums = await ctx.moodle().call<Array<{ id: number; name: string; type: string }>>("mod_forum_get_forums_by_courses", { courseids: [found.id] });
-      const target = forums.filter((f) => f.type !== "news" && f.name.toLowerCase().includes(forum.toLowerCase()));
-      if (target.length !== 1) return failure(target.length ? `"${forum}" matches several forums: ${target.map((f) => f.name).join(", ")}` : `No forum matching "${forum}" you can post in.`);
-      const preview = `New discussion in "${target[0].name}" (${found.fullname}):\nSubject: ${subject}\n${message}`;
+      const target = forums.filter((f) => f.type !== "news" && htmlToText(f.name).toLowerCase().includes(forum.toLowerCase()));
+      if (target.length !== 1) return failure(target.length ? `"${forum}" matches several forums: ${target.map((f) => htmlToText(f.name)).join(", ")}` : `No forum matching "${forum}" you can post in.`);
+      const preview = `New discussion in "${htmlToText(target[0].name)}" (${found.fullname}):\nSubject: ${subject}\n${message}`;
       const code = actions.add(preview, async () => {
         await ctx.moodle().call("mod_forum_add_discussion", { forumid: target[0].id, subject, message });
-        return `Posted "${subject}" in ${target[0].name}.`;
+        return `Posted "${subject}" in ${htmlToText(target[0].name)}.`;
       });
       return text(`${preview}\n\nNOT posted yet. Show this to the student. If they approve, call confirm_action with code ${code}.`);
     }),

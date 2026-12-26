@@ -15,7 +15,7 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 ## Install
 
-Send this to **Claude Code** or to **Codex** in the ChatGPT app, and it does everything for you:
+On your computer, open the **Code** tab in the Claude app, or **Codex** in the ChatGPT app. Send this, and it does everything for you:
 
 > Install this for me: https://github.com/0xYoyo/runi-connector
 
@@ -26,7 +26,7 @@ Then quit Claude / ChatGPT completely, reopen, and ask *"What's due this week?"*
 **Update:** send the same message again. Nothing updates by itself, on purpose.
 **Remove:** ask the same assistant to remove it.
 
-### Only use the regular Claude app?
+### Prefer a regular Claude chat?
 
 Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click Install.
 
