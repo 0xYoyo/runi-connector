@@ -1,5 +1,7 @@
 // Thin client for Moodle's web-service REST API, using the mobile-app token.
 
+import { steadyFetch, type SteadyOptions } from "./steady-fetch";
+
 export class MoodleSessionExpired extends Error {
   readonly name = "MoodleSessionExpired";
   constructor() {
@@ -20,6 +22,10 @@ export interface MoodleCourse {
   courseNumber?: string;
 }
 
+// Moodle names its functions by what they do (core_course_get_contents, mod_assign_save_submission):
+// only the "get" ones may be asked twice.
+const READS_ONLY = /_get_/;
+
 type Params = Record<string, string | number | boolean | Array<string | number>>;
 
 function flatten(params: Params): URLSearchParams {
@@ -38,7 +44,7 @@ export class MoodleClient {
   constructor(
     readonly baseUrl: string,
     private readonly token: string,
-    private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init),
+    private readonly fetchFn: (input: string, init?: RequestInit, options?: SteadyOptions) => Promise<Response> = steadyFetch,
   ) {}
 
   async call<T>(wsfunction: string, params: Params = {}): Promise<T> {
@@ -54,7 +60,7 @@ export class MoodleClient {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
-    });
+    }, READS_ONLY.test(wsfunction) ? { repeatable: true, overlap: true } : { repeatable: false });
     const raw = await response.text();
     let data: T & { exception?: string; errorcode?: string; message?: string };
     try {
@@ -105,7 +111,7 @@ export class MoodleClient {
     form.set("filearea", "draft");
     form.set("itemid", String(itemid));
     form.set("file_1", new Blob([new Uint8Array(bytes)]), filename);
-    const response = await this.fetchFn(`${this.baseUrl}/webservice/upload.php`, { method: "POST", body: form });
+    const response = await this.fetchFn(`${this.baseUrl}/webservice/upload.php`, { method: "POST", body: form }, { repeatable: false, answerWithinMs: 10 * 60_000 }); // a big upload takes a while
     const data = (await response.json().catch(() => null)) as
       | Array<{ itemid: number; filename: string }>
       | { error?: string; errorcode?: string }
@@ -128,7 +134,7 @@ export class MoodleClient {
       url.pathname = url.pathname.replace("/pluginfile.php", "/webservice/pluginfile.php");
     }
     url.searchParams.set("token", this.token);
-    const response = await this.fetchFn(url.toString());
+    const response = await this.fetchFn(url.toString(), {}, { overlap: true });
     if (!response.ok) throw new MoodleError(`Could not download the file (HTTP ${response.status}).`);
     const contentType = response.headers.get("content-type") || "application/octet-stream";
     if (contentType.includes("application/json")) {

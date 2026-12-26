@@ -2,6 +2,7 @@
 // It keeps cookies, follows redirects by hand (so we can see every Location header,
 // including the final moodlemobile:// one), and can read and submit HTML forms.
 
+import { steadyFetch } from "./steady-fetch";
 import { testMode } from "./test-mode";
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
@@ -176,7 +177,7 @@ export class Browser {
   readonly trace: TraceEntry[] = [];
 
   constructor(
-    private readonly fetchFn: FetchFn = (input, init) => fetch(input, init),
+    private readonly fetchFn: FetchFn = (input, init) => steadyFetch(input, init),
     private readonly userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   ) {}
 

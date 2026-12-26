@@ -24,6 +24,7 @@ import { isHandOffPage, LoginError, navigateThroughLogin, signInToMoodle, type C
 import { PendingActions } from "../../src/actions";
 import { SharePointClient } from "../../src/sharepoint";
 import type { LibraryLike } from "../../src/library-tools";
+import { steadyFetch } from "../../src/steady-fetch";
 import { zoomMeetings } from "../../src/zoom";
 import { moodlePageText } from "../../src/moodle-extras";
 import { DEFAULT_SYLLABUS_URL, harvestSyllabi } from "../../src/syllabi";
@@ -169,7 +170,7 @@ async function fetchPublicFile(url: string): Promise<{ bytes: ArrayBuffer; filen
   const id = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{20,})$/)?.[1];
   if (!id) throw new Error("only Google Drive file links can be downloaded");
   const base = testOverride("DRIVE_HOST") ?? "https://drive.usercontent.google.com";
-  const response = await fetch(`${base}/download?id=${id}&export=download&confirm=t`, { redirect: "follow" });
+  const response = await steadyFetch(`${base}/download?id=${id}&export=download&confirm=t`, { redirect: "follow" });
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || type.includes("text/html")) throw new Error("not shared publicly on Google Drive (open it in the browser)");
   const disposition = response.headers.get("content-disposition") ?? "";
@@ -423,13 +424,13 @@ async function main() {
   // The CS students' library on SharePoint: its own browser session, signed in through Microsoft
   // and My RUNI with the saved login on first use. Moodle and the others aren't affected by it.
   let libraryClient: SharePointClient | null = null;
-  const LIBRARY_TIMEOUT_MS = 50_000; // a stalled connection fails with a message instead of hanging
+  const LIBRARY_TIMEOUT_MS = 50_000; // library files are small, so this covers the whole download too
   async function viaLibrary<T>(run: (c: SharePointClient) => Promise<T>): Promise<T> {
     const saved = loadCredentials();
     if (!saved.reichman) throw needSignIn("No Reichman account is connected yet.");
     if (saved.reichmanRejected) throw needSignIn(REICHMAN_REJECTED, 6 * 3600_000);
     libraryClient ??= new SharePointClient(
-      new Browser((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(LIBRARY_TIMEOUT_MS) })),
+      new Browser((input, init) => steadyFetch(input, { ...init, signal: AbortSignal.timeout(LIBRARY_TIMEOUT_MS) })),
       reichmanCreds,
       withSignInLock,
       testOverride("SHAREPOINT_HOST"),

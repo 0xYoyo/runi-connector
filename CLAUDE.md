@@ -85,6 +85,10 @@ Unofficial remote MCP server (Cloudflare Worker) that lets Reichman University s
 - download_library_files stops after 40 s per call (the host allows ~60 s) and says how many are left.
 - `src/file-text.ts` reads Office/zip/notebook files for Moodle and the library; .doc/.ppt via extension/server/legacy-office.ts. Not readable: .xls, .rar, scans (reported).
 
+## Network calls (src/steady-fetch.ts)
+
+- Every request goes through `steadyFetch` (time limit, one retry after a dropped connection). Only GETs and Moodle `_get_` functions may be repeated; never passwords, submissions, posts or uploads. Don't call `fetch` directly for a remote service.
+
 ## Notes
 
 - `MOODLE_BASE` is per academic year (`https://moodle.runi.ac.il/2027`); update every October.
