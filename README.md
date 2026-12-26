@@ -48,10 +48,12 @@ Both installs run the same npm package; the .mcpb is just the double-click wrapp
 
 ## What it can do
 
-Moodle: list courses, read the syllabus (grade formula, AI policy, attendance, reading list), browse course contents, read a PDF or slide, **save course files to a folder on your computer** (e.g. *"download this week's slides into Desktop/Year 2/Algorithms"*), upcoming deadlines, assignments, Moodle grades, announcements, search materials.
+Moodle: list courses, read the syllabus (grade formula, AI policy, attendance, reading list), browse course contents, read files (PDF, Word, PowerPoint, Excel, code, zip), **save course files to a folder on your computer** (e.g. *"download this week's slides into Desktop/Year 2/Algorithms"*), upcoming deadlines, assignments, Moodle grades, announcements, search materials.
 Lectures: search Panopto recordings and read their transcripts (with timestamps).
 Student Info Station: official grades, exam schedule, weekly timetable.
 Piazza (optional, separate login): list classes, search, read posts.
+
+CS students' library on SharePoint (CS students only): list every file of a course, find past exams and solutions, read them, or save them to a folder on your computer.
 Plus `connect_account` (open the sign-in page) and `forget_my_data` (delete your saved login and cached data).
 
 Courses can be named in Hebrew or English, by course number (`77`), or by Moodle id.

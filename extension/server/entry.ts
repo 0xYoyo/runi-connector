@@ -22,6 +22,8 @@ import { PanoptoClient, srtToText } from "../../src/panopto";
 import { PiazzaAuthError, PiazzaClient } from "../../src/piazza";
 import { isHandOffPage, LoginError, navigateThroughLogin, signInToMoodle, type Credentials } from "../../src/reichman-login";
 import { PendingActions } from "../../src/actions";
+import { SharePointClient } from "../../src/sharepoint";
+import type { LibraryLike } from "../../src/library-tools";
 import { zoomMeetings } from "../../src/zoom";
 import { moodlePageText } from "../../src/moodle-extras";
 import { DEFAULT_SYLLABUS_URL, harvestSyllabi } from "../../src/syllabi";
@@ -31,6 +33,7 @@ import { testOverride } from "../../src/test-mode";
 import { clearCredentials, dataDir, loadCredentials, saveCredentials } from "./credentials";
 import { openInBrowser, openOnce, rotateSetupKey, SetupServer } from "./setup-server";
 import { runCli } from "./install";
+import { legacyOfficeText } from "./legacy-office";
 import { removeOldDownloads, runningVersion } from "./updates";
 
 const log = (...parts: unknown[]) => console.error("[reichman]", ...parts); // stdout is the MCP channel
@@ -108,10 +111,12 @@ async function withSignInLock<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+const cleanFilename = (part: string) => part.replace(/[\/\\:*?"<>|\x00-\x1f]/g, "-").replace(/^\.+/, "").trim().slice(0, 150) || "file";
+
 // Saves a course file under the user's home folder (never anywhere else), keeping the original.
 async function saveCourseFile(folder: string | undefined, courseName: string, filename: string, bytes: ArrayBuffer): Promise<string | null> {
   const home = homedir();
-  const clean = (part: string) => part.replace(/[\/\\:*?"<>|\x00-\x1f]/g, "-").replace(/^\.+/, "").trim().slice(0, 150) || "file";
+  const clean = cleanFilename;
   const asked = folder?.trim().replace(/^~(?=$|[\/\\])/, home);
   // "Desktop/Year 2/…" means inside the home folder, not wherever the connector happens to run.
   const target = asked ? (isAbsolute(asked) ? resolvePath(asked) : resolvePath(home, asked)) : join(home, "Downloads", "Reichman", clean(courseName));
@@ -144,6 +149,17 @@ async function saveCourseFile(folder: string | undefined, courseName: string, fi
       );
     }
     throw error;
+  }
+}
+
+// Whether saveCourseFile already saved this file (same name and size) in that folder.
+function hasCourseFile(folder: string, filename: string, size: number): boolean {
+  const asked = folder.replace(/^~(?=$|[\/\\])/, homedir());
+  const dir = isAbsolute(asked) ? resolvePath(asked) : resolvePath(homedir(), asked);
+  try {
+    return statSync(join(dir, cleanFilename(filename))).size === size;
+  } catch {
+    return false;
   }
 }
 
@@ -339,7 +355,10 @@ async function main() {
   // service it was opened for). Panopto signs in through Moodle's session (provider
   // MoodleProd{year}); "RUNI Account" via the gateway is only a fallback (ACL-denied for students).
   let gatewayClients: { panopto: PanoptoClient; michlol: MichlolClient } | null = null;
-  const resetGatewayClients = () => (gatewayClients = null);
+  const resetGatewayClients = () => {
+    gatewayClients = null;
+    libraryClient = null;
+  };
   const clientsFor = () => {
     if (!gatewayClients) {
       const gatewayBrowser = new Browser();
@@ -399,6 +418,33 @@ async function main() {
     grades: (year, sem) => viaGateway((c) => c.michlol.grades(year, sem)),
     examSchedule: (year, sem) => viaGateway((c) => c.michlol.examSchedule(year, sem)),
     weeklySchedule: (year, sem) => viaGateway((c) => c.michlol.weeklySchedule(year, sem)),
+  };
+
+  // The CS students' library on SharePoint: its own browser session, signed in through Microsoft
+  // and My RUNI with the saved login on first use. Moodle and the others aren't affected by it.
+  let libraryClient: SharePointClient | null = null;
+  const LIBRARY_TIMEOUT_MS = 50_000; // a stalled connection fails with a message instead of hanging
+  async function viaLibrary<T>(run: (c: SharePointClient) => Promise<T>): Promise<T> {
+    const saved = loadCredentials();
+    if (!saved.reichman) throw needSignIn("No Reichman account is connected yet.");
+    if (saved.reichmanRejected) throw needSignIn(REICHMAN_REJECTED, 6 * 3600_000);
+    libraryClient ??= new SharePointClient(
+      new Browser((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(LIBRARY_TIMEOUT_MS) })),
+      reichmanCreds,
+      withSignInLock,
+      testOverride("SHAREPOINT_HOST"),
+    );
+    try {
+      return await run(libraryClient);
+    } catch (error) {
+      if (error instanceof LoginError) throw reichmanFailure(error, saved.reichman);
+      throw error;
+    }
+  }
+  const library: LibraryLike = {
+    list: (refresh) => viaLibrary((c) => c.list(refresh)),
+    download: (path) => viaLibrary((c) => c.download(path)),
+    webLink: (path) => new SharePointClient(new Browser(), () => undefined).webLink(path),
   };
 
   let piazzaClient: PiazzaClient | undefined;
@@ -499,6 +545,9 @@ async function main() {
     piazza,
     srtToText,
     saveFile: saveCourseFile,
+    hasFile: hasCourseFile,
+    library,
+    legacyOffice: legacyOfficeText,
     fetchPublicFile,
     readMoodlePage,
     readLocalFile,

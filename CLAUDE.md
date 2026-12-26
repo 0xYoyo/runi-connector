@@ -77,6 +77,14 @@ Unofficial remote MCP server (Cloudflare Worker) that lets Reichman University s
 - LTI: Panopto and Zoom are Moodle "external tool" activities ("Panopto 2027", "Zoom 2027"). entry.ts `launchLti(cmid)` opens `mod/lti/launch.php?id=` with the Moodle web session and follows the LTI 1.3 hand-off forms (`isHandOffPage`). Panopto's first route launches every course's Panopto activity (`PanoptoRoute.launchUrls`); MoodleProd/IDCPROD are fallbacks. Panopto via the activity verified live 2026-10-19. Zoom's activity is a JS app (applications.zoom.us/lti/rich); src/zoom.ts reads its API (found in its public main.js): GET /api/v1/lti/rich/meeting/{upComing|history}/COURSE/all?page=1&total=0&lti_scid=<window.appConf.page.scid>, XSRF-TOKEN cookie echoed as X-XSRF-TOKEN. Reply shape parsed generically (first array; topic/startTime/meetingNumber/joinUrl); an unknown shape is reported as field names only.
 - Not done yet: .ics export, more Student Info Station pages (finances 11, documents 7, messages 18, inquiry tracking 48; PRGNAMEs need live discovery), message to student admin.
 
+## CS students' library on SharePoint (v1.8, src/sharepoint.ts, src/microsoft-login.ts, src/library-tools.ts)
+
+- Tools (local only, read-only on SharePoint): browse_library, search_library, read_library_file, download_library_files.
+- The whole library (~10,700 items) is listed via `GetList(...)/items` paging (5,000 per page, `odata.nextLink`) and cached 30 min in memory; browse/search work on that list, and it's checked against SharePoint's `ItemCount`. Never answer from a capped search: completeness is the point.
+- Sign-in has its own Browser. Route: SharePoint → login.microsoftonline.com authorize → fs365.runi.ac.il → my.runi login → `wresult` form → login.srf → (KMSI) → `_forms/default.aspx` (FedAuth cookie). Microsoft's pages move on by script, so `microsoftStep` reads their `$Config`: `domain_hint=post.runi.ac.il` skips the account picker, `failureRedirectUrl` is followed only to HTTPS *.runi.ac.il.
+- download_library_files stops after 40 s per call (the host allows ~60 s) and says how many are left.
+- `src/file-text.ts` reads Office/zip/notebook files for Moodle and the library; .doc/.ppt via extension/server/legacy-office.ts. Not readable: .xls, .rar, scans (reported).
+
 ## Notes
 
 - `MOODLE_BASE` is per academic year (`https://moodle.runi.ac.il/2027`); update every October.

@@ -111,7 +111,8 @@ export function parseForms(html: string, pageUrl: string): HtmlForm[] {
     const method = (readAttribute(openTag, "method") || "GET").toUpperCase();
 
     const inputs: HtmlForm["inputs"] = [];
-    for (const inputMatch of formHtml.matchAll(/<input\b[^>]*>/gi)) {
+    // A quoted value may contain a raw ">" (sign-in tokens are XML), so quotes are skipped whole.
+    for (const inputMatch of formHtml.matchAll(/<input\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)) {
       const tag = inputMatch[0];
       const name = readAttribute(tag, "name");
       if (!name) continue;

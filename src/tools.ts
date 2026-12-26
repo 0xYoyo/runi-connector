@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { isPdf, isTextLike, MAX_TEXT_CHARS, pdfToText, truncate } from "./documents";
+import { MAX_TEXT_CHARS, truncate } from "./documents";
+import { fileToText, textPart, type LegacyReader } from "./file-text";
+import { registerLibraryTools, type LibraryLike } from "./library-tools";
 import { matchCourse, MoodleClient, MoodleSessionExpired, type MoodleCourse } from "./moodle";
 import { cachedSyllabus, sectionIdsForCourse } from "./syllabi";
 import { registerMoodleExtras } from "./moodle-extras";
@@ -36,9 +38,10 @@ interface CourseSection {
   modules: CourseModule[];
 }
 
-const INSTRUCTIONS = `Tools for a Reichman University student's own data: Moodle (courses, files, deadlines, assignments, announcements, Moodle grades), syllabi, the Student Info Station (official grades, weekly class timetable / מערכת שעות, exam schedule), Panopto lecture recordings and transcripts, and Piazza.
+const INSTRUCTIONS = `Tools for a Reichman University student's own data: Moodle (courses, files, deadlines, assignments, announcements, Moodle grades), syllabi, the Student Info Station (official grades, weekly class timetable / מערכת שעות, exam schedule), Panopto lecture recordings and transcripts, Piazza, and the CS students' library on SharePoint (past exams, solutions, summaries).
 - These tools sign in to Reichman by themselves with the student's saved login. Use them instead of opening Moodle, My RUNI or Panopto in a browser, and never ask the student to log in to those sites.
 - To save course files (slides, PDFs) onto the computer, use download_course_files.
+- For past exams and solutions, use browse_library on the course: it lists every file. The library is made by students, so solutions can contain mistakes, and exams may be from other lecturers or years.
 - If a tool fails with a sign-in or connection error, say so and suggest trying again; don't tell the user the data isn't available.
 - Course arguments accept a course name (Hebrew or English), a course number like "77", or a Moodle id.
 - Syllabi include grading formulas, AI policies, attendance rules and reading lists.
@@ -127,6 +130,12 @@ export interface BuildOptions {
    * identical file was already there.
    */
   saveFile?: (folder: string | undefined, courseName: string, filename: string, bytes: ArrayBuffer) => Promise<string | null>;
+  /** The CS students' library on SharePoint (local versions only). */
+  library?: LibraryLike;
+  /** Whether a file with this name and size is already saved in a folder (local versions only). */
+  hasFile?: (folder: string, filename: string, size: number) => boolean;
+  /** Reads old binary Office files, .doc and .ppt (local versions only). */
+  legacyOffice?: LegacyReader;
   /** Caption text compactor, injected so tools.ts stays free of the panopto module. */
   srtToText?: (srt: string) => string;
   /** Reads a Moodle web page as text with the signed-in web session (local versions only). */
@@ -366,14 +375,15 @@ export function buildServer(
     {
       title: "Read a course file",
       description:
-        "Downloads a file from a course and returns its text (PDFs and text/code files). Pass a file URL from get_course_contents, or a course plus part of the file name.",
+        "Downloads a file from a course and returns its text (PDF, Word, PowerPoint, Excel, notebooks, zip archives, text/code). Pass a file URL from get_course_contents, or a course plus part of the file name. Long files come in parts: call again with the returned offset until the last part.",
       inputSchema: {
         file: z.string().describe("A file URL from get_course_contents, or part of the file name"),
         course: z.string().optional().describe("Course name/number; needed when `file` is a name, not a URL"),
+        offset: z.number().int().min(0).optional().describe("Character to start from; use the offset a previous part returned"),
       },
       annotations: readOnly,
     },
-    safe(async ({ file, course }: { file: string; course?: string }) => {
+    safe(async ({ file, course, offset }: { file: string; course?: string; offset?: number }) => {
       let fileUrl = file;
       let filename = file;
       if (!/^https?:\/\//.test(file)) {
@@ -392,15 +402,10 @@ export function buildServer(
       }
 
       const { bytes, contentType } = await requireMoodle().downloadFile(fileUrl);
-      if (isPdf(bytes, contentType)) {
-        const { text: body, pages } = await pdfToText(bytes);
-        return text(`${filename} (${pages} pages)\n\n${truncate(body)}`);
-      }
-      if (isTextLike(contentType, filename)) {
-        return text(`${filename}\n\n${truncate(new TextDecoder().decode(bytes))}`);
-      }
+      const read = await fileToText(bytes, contentType, filename, options.legacyOffice);
+      if (read) return text(`${filename} (${read.note})\n\n${textPart(read.text, offset, MAX_TEXT_CHARS)}`);
       return text(
-        `${filename} is a ${contentType} file (${Math.round(bytes.byteLength / 1024)} KB). This connector can only read PDFs and text files; open it from Moodle: ${fileUrl}`,
+        `${filename} is a ${contentType} file (${Math.round(bytes.byteLength / 1024)} KB) with no text that can be read. Save it with download_course_files, or open it from Moodle: ${fileUrl}`,
       );
     }),
   );
@@ -839,6 +844,18 @@ export function buildServer(
         return text(truncate(`@${post.number} [${post.type}] ${post.subject}\n\n${post.content}`));
       }, false),
     );
+  }
+
+  if (options.library) {
+    registerLibraryTools(server, {
+      safe,
+      text,
+      failure,
+      library: options.library,
+      legacyOffice: options.legacyOffice,
+      saveFile: options.saveFile,
+      hasFile: options.hasFile,
+    });
   }
 
   registerMoodleExtras(server, {
