@@ -153,7 +153,7 @@ export function runCli(argv: string[], selfPath: string): boolean {
       unreadable: "✗ Claude app: its settings file couldn't be read, so it was left alone. Use the .mcpb file instead",
     }[claudeDesktop];
     process.stdout.write(
-      `Reichman Courses is set up in:\n${line}\n✓ ChatGPT app (Codex)\n${claudeCode ? "✓ Claude Code\n" : ""}\n` +
+      `Reichman Courses is set up in:\n${line}\n✓ ChatGPT app (Work and Codex)\n${claudeCode ? "✓ Claude Code\n" : ""}\n` +
         `Now quit those apps completely, reopen them, and ask: "What's due this week?"\n` +
         `The first time, a sign-in page opens in your browser.\n`,
     );

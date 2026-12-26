@@ -6,18 +6,18 @@ The user wants this connector installed. Do it for them. They may not know what 
 
 Check instead of assuming; the apps change. Run `uname -s` (or `ver` on Windows).
 
-- `Darwin` on a Mac, or Windows itself: **yes**, go to step 2. This is the case in Claude Code, in the **Code** tab of the Claude app (local, not cloud), and in **Codex** in the ChatGPT app.
-- `Linux` when they use a Mac or Windows, or you can't run commands: **no**. You're in the cloud or in an isolated virtual machine, even if you can read some of their folders. Installing there does nothing for them.
+- `Darwin` on a Mac, or Windows itself: **yes**, go to step 2. This is the case in **Work** and **Codex** in the ChatGPT app, and in Claude Code.
+- `Linux` when they use a Mac or Windows, or you can't run commands: **no**. You're in the cloud or in an isolated virtual machine, even if you can read some of their folders. Installing there does nothing for them. This is the case in regular Claude chats and in ChatGPT's Chat tab.
 
 **If no, and they use Claude,** send them this, then stop:
 
 > 1. Download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb).
 > 2. Double-click it and click **Install**. Claude shows a general warning for anything installed from a file.
-> 3. Ask me "What's due this week?" A sign-in page opens in your browser.
+> 3. Start a new chat and ask "What's due this week?" A sign-in page opens in your browser.
 
-This needs the Claude app on a Mac or Windows computer.
+This needs the Claude app on a Mac or Windows computer. It then works in their regular chats.
 
-**If no, and they use ChatGPT,** ask them to open the ChatGPT app on their computer, choose **Codex** from the menu, and send the same message there.
+**If no, and they use ChatGPT,** ask them to open the ChatGPT app on their computer, choose **Work** at the top, and send the same message there.
 
 ## 2. Run one command
 
@@ -41,7 +41,9 @@ It needs internet access and writes outside the current project folder (the conn
 
 The command prints which apps it set up. Tell the user:
 
-> Done. Quit the app completely, open it again, and ask "What's due this week?" The first time, a sign-in page opens in your browser.
+> Done. Start a new chat and ask "What's due this week?" The first time, a sign-in page opens in your browser.
+
+In ChatGPT it has to be a new **Work** (or Codex) chat; the Chat tab can't use it. If the new chat doesn't see it, or in the Claude app, they quit the app completely and reopen it.
 
 Never ask for their password or type it for them. They enter it only on that page.
 
