@@ -309,7 +309,7 @@ export function startMockReichman(
           result: {
             total: 1,
             list: upcoming
-              ? [{ topic: "Algorithms lecture", startTime: "Mon 26 Oct 11:30", duration: 150, meetingNumber: "999888777", joinUrl: "https://runi.zoom.us/j/999888777?pwd=zz" }]
+              ? [{ topic: "Algorithms lecture", startTime: "Mon 26 Oct 11:30", duration: 150, meetingNumber: "999888777", joinUrl: "https://runi.zoom.us/j/999888777?pwd=zz&uname=דנה כהן" }]
               : [{ topic: "Algorithms lecture (last week)", startTime: "Mon 19 Oct 11:30", meetingNumber: "999888777" }],
           },
         }),
@@ -430,7 +430,7 @@ export function startMockReichman(
           d: {
             Results: [
               {
-                SessionName: `תרגול 5 ${q}`,
+                SessionName: `תרגול 5 <span class="match">${q}</span>`,
                 FolderName: "Introduction to Probability-109-2027/1",
                 Duration: 3900,
                 StartTime: "/Date(1760000000000)/",

@@ -13,6 +13,7 @@ interface StoredCookie {
   domain: string; // host the cookie applies to (we treat Domain= as "this host and subdomains")
   path: string;
   hostOnly: boolean;
+  partitioned: boolean; // kept apart from an ordinary cookie of the same name, as browsers do
 }
 
 export class CookieJar {
@@ -36,6 +37,7 @@ export class CookieJar {
       let hostOnly = true;
       let path = "/";
       let expired = false;
+      let partitioned = false;
       for (const attribute of attributes) {
         const [key, ...rest] = attribute.split("=");
         const attrValue = rest.join("=");
@@ -45,6 +47,8 @@ export class CookieJar {
           hostOnly = false;
         } else if (lower === "path" && attrValue) {
           path = attrValue;
+        } else if (lower === "partitioned") {
+          partitioned = true;
         } else if (lower === "max-age" && Number(attrValue) <= 0) {
           expired = true;
         } else if (lower === "expires" && Date.parse(attrValue) < Date.now()) {
@@ -52,18 +56,15 @@ export class CookieJar {
         }
       }
 
+      // SharePoint sets its sign-in cookie and right after it clears the partitioned one of the same
+      // name (seen live 2026-12-26): treating both as one cookie loses the sign-in.
       this.cookies = this.cookies.filter(
-        (c) => !(c.name === name && c.domain === domain && c.path === path),
+        (c) => !(c.name === name && c.domain === domain && c.path === path && c.partitioned === partitioned),
       );
       if (!expired) {
-        this.cookies.push({ name, value, domain, path, hostOnly });
+        this.cookies.push({ name, value, domain, path, hostOnly, partitioned });
       }
     }
-  }
-
-  /** Names (never values) of the cookies a URL would get, for error messages. */
-  namesFor(url: URL): string[] {
-    return this.headerFor(url).split("; ").filter(Boolean).map((c) => c.split("=")[0]);
   }
 
   headerFor(url: URL): string {
@@ -178,19 +179,12 @@ export interface TraceEntry {
 }
 
 export class Browser {
-  /**
-   * Send what a browser adds when a page opens or a form is posted (Origin, Sec-Fetch-*). Some
-   * services use these to check that a sign-in form really came from the login page.
-   */
-  navigationHeaders = false;
-  /** Called with every response's Set-Cookie headers (for diagnosing a sign-in). */
-  onCookies?: (url: URL, setCookies: string[], status: number) => void;
   readonly jar = new CookieJar();
   readonly trace: TraceEntry[] = [];
 
   constructor(
     private readonly fetchFn: FetchFn = (input, init) => steadyFetch(input, init),
-    public userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+    private readonly userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   ) {}
 
   async request(
@@ -224,15 +218,6 @@ export class Browser {
       // Never leak a query string (it can hold tokens) through Referer.
       if (init.referer) headers.Referer = init.referer.split(/[?#]/)[0];
       if (body !== undefined && contentType) headers["Content-Type"] = contentType;
-      if (this.navigationHeaders && init.json === undefined) {
-        const from = init.referer ? new URL(init.referer) : null;
-        headers["Upgrade-Insecure-Requests"] = "1";
-        headers["Sec-Fetch-Dest"] = "document";
-        headers["Sec-Fetch-Mode"] = "navigate";
-        headers["Sec-Fetch-Site"] = !from ? "none" : from.origin === parsed.origin ? "same-origin" : "cross-site";
-        if (from && method !== "GET") headers.Origin = from.origin;
-        if (from && from.origin !== parsed.origin) headers.Referer = `${from.origin}/`;
-      }
 
       const response = await this.fetchFn(currentUrl, {
         method,
@@ -241,9 +226,7 @@ export class Browser {
         redirect: "manual",
       });
 
-      const setCookies = getSetCookies(response.headers);
-      this.jar.store(parsed, setCookies);
-      this.onCookies?.(parsed, setCookies, response.status);
+      this.jar.store(parsed, getSetCookies(response.headers));
       this.trace.push({ method, host: parsed.host, path: parsed.pathname, status: response.status });
 
       const location = response.headers.get("location");

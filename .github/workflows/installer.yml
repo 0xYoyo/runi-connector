@@ -1,0 +1,70 @@
+# Runs install.sh / install.ps1 the way a student's computer would: real macOS and Windows, no
+# Node.js on the PATH. Then starts the connector exactly as the Claude app would.
+name: Installer
+on:
+  push:
+    paths: [install.sh, install.ps1, extension/**, scripts/check-install.mjs, .github/workflows/installer.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      RUNI_NO_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ext
+      - run: npm pack --ignore-scripts --pack-destination "${{ runner.temp }}"
+
+      - name: Mac, no Node.js
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/Library/Application Support/Claude"
+          export RUNI_PACKAGE="$(ls "$RUNNER_TEMP"/reichman-courses-connector-*.tgz)"
+          export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          if command -v node; then echo "Node.js is still on the PATH"; exit 1; fi
+          cat install.sh | sh
+          cat install.sh | sh | tee second.txt
+          if grep "Getting Node.js" second.txt; then echo "downloaded twice"; exit 1; fi
+          "$HOME/Library/Application Support/runi-connector/node/bin/node" scripts/check-install.mjs own-node
+
+      - name: Windows, no Node.js, a user folder with a space
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'App Data'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Local Data'
+          $env:RUNI_CLAUDE_CALLS = Join-Path $env:RUNNER_TEMP 'calls.txt'
+          $bin = Join-Path $env:RUNNER_TEMP 'bin'
+          New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Claude'), $bin | Out-Null
+          Set-Content (Join-Path $bin 'claude.cmd') '@echo %*>>"%RUNI_CLAUDE_CALLS%"'
+          $env:RUNI_PACKAGE = (Get-ChildItem $env:RUNNER_TEMP -Filter 'reichman-courses-connector-*.tgz').FullName
+          $env:PATH = "$bin;$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          if (Get-Command node -ErrorAction SilentlyContinue) { throw 'Node.js is still on the PATH' }
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          & (Join-Path $env:APPDATA 'runi-connector\node\node.exe') scripts/check-install.mjs own-node
+          if ($LASTEXITCODE) { throw 'check failed' }
+
+      - name: Windows, Node.js already in Program Files
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'App Data 2'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Local Data'
+          $env:RUNI_CLAUDE_CALLS = Join-Path $env:RUNNER_TEMP 'calls2.txt'
+          New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Claude') | Out-Null
+          $env:RUNI_PACKAGE = (Get-ChildItem $env:RUNNER_TEMP -Filter 'reichman-courses-connector-*.tgz').FullName
+          $env:PATH = "$(Join-Path $env:RUNNER_TEMP 'bin');$env:ProgramFiles\nodejs;$env:SystemRoot\System32;$env:SystemRoot"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          node scripts/check-install.mjs system-node
+          if ($LASTEXITCODE) { throw 'check failed' }

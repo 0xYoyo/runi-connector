@@ -55,7 +55,7 @@ function toMeeting(item: Record<string, unknown>): ZoomMeeting {
   return {
     topic: String(pick(item, ["topic", "title", "meetingTopic", "name"]) ?? "(untitled)"),
     when: `${israelTime(String(when ?? ""))}${duration ? ` (${duration} min)` : ""}`.trim(),
-    joinUrl: typeof url === "string" && /^https:\/\/[\w.-]*zoom\.us\//.test(url) ? url : number ? `https://zoom.us/j/${String(number).replace(/\D/g, "")}` : null,
+    joinUrl: typeof url === "string" && /^https:\/\/[\w.-]*zoom\.us\//.test(url) ? new URL(url).href : number ? `https://zoom.us/j/${String(number).replace(/\D/g, "")}` : null,
     meetingNumber: number ? String(number) : null,
   };
 }

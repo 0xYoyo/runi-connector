@@ -31,17 +31,20 @@ export function withoutOurServer(toml: string): string {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
+// On Windows the CLI may be a .cmd file, which only runs through a shell, and the shell needs quotes
+// around paths with spaces (C:\Program Files\nodejs\node.exe).
+function runClaude(args: string[]) {
+  const windows = process.platform === "win32";
+  const quoted = (value: string) => (windows && /[\s&()^]/.test(value) ? `"${value}"` : value);
+  return spawnSync(quoted(process.env.RUNI_CLAUDE_BIN || "claude"), args.map(quoted), { stdio: "ignore", shell: windows });
+}
+
 // Registers the connector with Claude Code (user scope = every project), if Claude Code is
 // installed. Uses its own CLI rather than editing its config file.
 function registerClaudeCode(command: string, args: string[]): boolean {
-  const claude = process.env.RUNI_CLAUDE_BIN || "claude";
-  const probe = spawnSync(claude, ["--version"], { stdio: "ignore", shell: process.platform === "win32" });
-  if (probe.status !== 0) return false;
-  spawnSync(claude, ["mcp", "remove", SERVER_NAME, "--scope", "user"], { stdio: "ignore", shell: process.platform === "win32" });
-  const added = spawnSync(claude, ["mcp", "add", "--transport", "stdio", "--scope", "user", SERVER_NAME, "--", command, ...args], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  if (runClaude(["--version"]).status !== 0) return false;
+  runClaude(["mcp", "remove", SERVER_NAME, "--scope", "user"]);
+  const added = runClaude(["mcp", "add", "--transport", "stdio", "--scope", "user", SERVER_NAME, "--", command, ...args]);
   return added.status === 0;
 }
 
@@ -134,8 +137,7 @@ export function install(selfPath: string): { claudeDesktop: DesktopResult; claud
 export function uninstall(): void {
   const configPath = codexConfigPath();
   if (existsSync(configPath)) writeFileSync(configPath, withoutOurServer(readFileSync(configPath, "utf8")) + "\n");
-  const claude = process.env.RUNI_CLAUDE_BIN || "claude";
-  spawnSync(claude, ["mcp", "remove", SERVER_NAME, "--scope", "user"], { stdio: "ignore", shell: process.platform === "win32" });
+  runClaude(["mcp", "remove", SERVER_NAME, "--scope", "user"]);
   unregisterClaudeDesktop();
 }
 

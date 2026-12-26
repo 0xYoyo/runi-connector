@@ -48,19 +48,11 @@ function findString(value: unknown, key: string): string | undefined {
 
 const pageId = (html: string) => html.match(/<meta\s+name=["']PageID["']\s+content=["']([^"']*)["']/i)?.[1] ?? "";
 
-// SharePoint asks Chrome-like clients for an encrypted answer (ear_*); without these Microsoft
-// answers with the ordinary code + id_token form.
-function askForPlainAnswer(authorize: URL) {
-  for (const name of [...authorize.searchParams.keys()]) if (/^(ear_|spa_)/.test(name)) authorize.searchParams.delete(name);
-  const type = authorize.searchParams.get("response_type");
-  if (type) authorize.searchParams.set("response_type", type.replace(/\s*spa_rt/, ""));
-}
-
 /**
  * If `page` is one of Microsoft's own sign-in pages, does what its script would do and returns
  * the next page. Returns null for anything else (Reichman's pages, plain hand-off forms).
  */
-export async function microsoftStep(browser: Browser, page: Page, plainAnswer = false): Promise<Page | null> {
+export async function microsoftStep(browser: Browser, page: Page): Promise<Page | null> {
   const url = new URL(page.url);
   if (url.hostname !== MICROSOFT_HOST) return null;
   const html = page.text();
@@ -117,17 +109,13 @@ export async function microsoftStep(browser: Browser, page: Page, plainAnswer = 
       const body = new URLSearchParams(resend.map(([name, value]) => [decodeEntities(name), decodeEntities(String(value ?? ""))]));
       return browser.request(target.toString(), { method: "POST", body, referer: page.url });
     }
-    if (/\/oauth2\/authorize$/i.test(target.pathname)) {
-      target.searchParams.set("domain_hint", STUDENT_DOMAIN);
-      if (plainAnswer) askForPlainAnswer(target);
-    }
+    if (/\/oauth2\/authorize$/i.test(target.pathname)) target.searchParams.set("domain_hint", STUDENT_DOMAIN);
     return browser.request(target.toString());
   }
 
   if (/\/oauth2\/authorize$/i.test(url.pathname) && !(url.searchParams.has("domain_hint") && url.searchParams.has("sso_reload"))) {
     url.searchParams.set("sso_reload", "true");
     url.searchParams.set("domain_hint", STUDENT_DOMAIN);
-    if (plainAnswer) askForPlainAnswer(url);
     return browser.request(url.toString());
   }
 

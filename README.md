@@ -15,25 +15,20 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 ## Install
 
-Works with the **Claude** app, the **ChatGPT** app and **Claude Code**, on Mac and Windows. One command sets up all the ones you have.
+Send this to **Claude Code** or to **Codex** in the ChatGPT app, and it does everything for you:
 
-1. Install [Node.js](https://nodejs.org) (the LTS button). Skip this if you have it.
-2. Open **Terminal** (Mac) or **PowerShell** (Windows), paste this, press Enter:
+> Install this for me: https://github.com/0xYoyo/runi-connector
 
-   ```sh
-   npx -y reichman-courses-connector@latest install
-   ```
+*(Assistants: follow [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md).)*
 
-3. Quit Claude / ChatGPT completely, reopen, and ask *"What's due this week?"* A sign-in page opens once.
+Then quit Claude / ChatGPT completely, reopen, and ask *"What's due this week?"* A sign-in page opens once. In ChatGPT, ask inside **Codex**.
 
-In ChatGPT, ask inside **Codex**.
+**Update:** send the same message again. Nothing updates by itself, on purpose.
+**Remove:** ask the same assistant to remove it.
 
-**Update:** run the same command again. Nothing updates by itself, on purpose.
-**Remove:** `npx -y reichman-courses-connector uninstall`
+### Only use the regular Claude app?
 
-### Only use Claude and don't want a terminal?
-
-Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest), double-click it, click Install.
+Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click Install.
 
 **About the red warning:** Claude shows "will grant access to everything on your computer" for extensions installed from a file. It's a general notice, not something it found in this one. The connector does run on your computer with your permissions, like any app you install, so here is what it does with them: it signs in to Reichman's sites and Piazza, saves course files where you ask, and submits or posts something only after you approve it. Your password stays in your computer's password store. All the code is in this repository.
 

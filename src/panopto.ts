@@ -1,7 +1,7 @@
 // Panopto client. Panopto signs in automatically off the Moodle session, so we reuse the
 // same Browser that signed in to Moodle. Read-only: list/search recordings and read captions.
 
-import type { Browser } from "./browser";
+import { decodeEntities, type Browser } from "./browser";
 import { isHandOffPage, LoginError, navigateThroughLogin, type Credentials } from "./reichman-login";
 
 export const PANOPTO_HOST = "https://runi.cloud.panopto.eu";
@@ -25,6 +25,9 @@ interface RawSession {
   ViewerUrl: string;
   DeliveryID: string;
 }
+
+// Panopto marks the searched words inside titles with <span class="match">.
+const plainTitle = (title: string) => decodeEntities((title ?? "").replace(/<\/?span[^>]*>/g, ""));
 
 function parseMsDate(value: string | null): string | null {
   if (!value) return null;
@@ -191,8 +194,8 @@ export class PanoptoClient {
       },
     );
     return (data.d.Results ?? []).map((s) => ({
-      name: s.SessionName,
-      folder: s.FolderName,
+      name: plainTitle(s.SessionName),
+      folder: plainTitle(s.FolderName),
       durationMin: Math.round(s.Duration / 60),
       startedAt: parseMsDate(s.StartTime),
       hasCaptions: s.HasCaptions,

@@ -13,7 +13,7 @@ const SITE = "/sites/ComputerScienceLibrary-StudentsTeam2";
 const CREDS = { username: "student", password: "S3cret-Pass!" };
 const PROB = "Year B/Semester A/Intro To Probability";
 
-interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean; needs?: "headers" | "plain" | "firefox" | "own name" | "impossible"; refused?: boolean }
+interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean; refused?: boolean }
 
 // A pretend Microsoft + Reichman + SharePoint, reached through the Browser's fetch function.
 function fakeWorld(options: Options = {}) {
@@ -29,11 +29,17 @@ function fakeWorld(options: Options = {}) {
   const page = (id: string, config: object) =>
     new Response(`<!DOCTYPE html><html><head><title>Redirecting</title><meta name="PageID" content="${id}" /><script>//<![CDATA[\n$Config=${JSON.stringify({ note: "a tricky }; inside", ...config })};\n//]]></script></head><body style="display: none"></body></html>`, { headers: { "content-type": "text/html" } });
   const html = (body: string, status = 200) => new Response(`<html><body>${body}</body></html>`, { status, headers: { "content-type": "text/html" } });
-  const go = (location: string, cookie?: string) => new Response(null, { status: 302, headers: { location, ...(cookie ? { "set-cookie": cookie } : {}) } });
+  // Like the real one: every cookie is followed by one that clears its partitioned twin.
+  const go = (location: string, cookie?: string) => {
+    const headers = new Headers({ location });
+    if (cookie) {
+      headers.append("set-cookie", cookie);
+      headers.append("set-cookie", `${cookie.split("=")[0]}=; expires=Thu, 01-Jan-1970 08:00:00 GMT; path=/; SameSite=None; secure; HttpOnly; Partitioned`);
+    }
+    return new Response(null, { status: 302, headers });
+  };
   const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
-  let plain = false;
-  let signedInAtMicrosoft = false;
-  const toSharePoint = () => (signedInAtMicrosoft = true) && html(options.refused ? `<form method="POST" action="${SP}/_forms/default.aspx"><input type="hidden" name="error" value="login_required"/><input type="hidden" name="error_description" value="AADSTS50058: secret details"/></form>` : `<form method="POST" name="hiddenform" action="${SP}/_forms/default.aspx"><input type="hidden" name="code" value="c0de"/><input type="hidden" name="id_token" value="t"/><noscript><input type="submit"/></noscript></form>`);
+  const toSharePoint = () => html(options.refused ? `<form method="POST" action="${SP}/_forms/default.aspx"><input type="hidden" name="error" value="login_required"/><input type="hidden" name="error_description" value="AADSTS50058: secret details"/></form>` : `<form method="POST" name="hiddenform" action="${SP}/_forms/default.aspx"><input type="hidden" name="code" value="c0de"/><input type="hidden" name="id_token" value="t"/><noscript><input type="submit"/></noscript></form>`);
 
   const fetchFn = async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
@@ -44,10 +50,8 @@ function fakeWorld(options: Options = {}) {
 
     if (url.origin === MS) {
       if (url.pathname === "/tenant/oauth2/authorize") {
-        plain = !url.searchParams.has("ear_jwk") && !(url.searchParams.get("response_type") ?? "").includes("spa_rt");
         if (!url.searchParams.has("sso_reload")) return page("BssoInterrupt", { urlPost: `${url.pathname}${url.search}&sso_reload=True`, oPostParams: {} });
         if (!url.searchParams.has("domain_hint")) return page("ConvergedSignIn", {});
-        if (signedInAtMicrosoft) return toSharePoint();
         return page("redirect.2.0", { desktopSso: { failureRedirectUrl: options.handOver ?? "https://fs365.runi.ac.il/adfs/ls/?username=&wa=wsignin1.0&wctx=abc" } });
       }
       if (url.pathname === "/login.srf" && method === "POST") {
@@ -76,15 +80,14 @@ function fakeWorld(options: Options = {}) {
     }
     if (url.origin === SP) {
       if (url.pathname === "/_forms/default.aspx" && method === "POST") {
-        const agent = headers["User-Agent"] ?? "";
-        const ok = { headers: headers.Origin === MS && headers["Sec-Fetch-Mode"] === "navigate", plain, firefox: agent.includes("Firefox"), "own name": agent === "reichman-courses-connector", impossible: false }[options.needs ?? "none" as never] ?? true;
-        if (!ok) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=again&ear_jwk=k&response_type=code%20id_token%20spa_rt`, "nSGt-1=secretvalue; path=/");
+        // Real SharePoint starts over when the cookie it set before the sign-in is missing.
+        if (!(headers.Cookie ?? "").includes("nSGt-1=nonce")) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=again`, "nSGt-1=nonce2; path=/");
         state.session = `fed${++state.sessions}`;
         return go(`${SP}${SITE}/Shared%20Documents/Forms/AllItems.aspx`, `FedAuth=${state.session}; path=/; secure; HttpOnly`);
       }
       const signedIn = state.session !== "" && (headers.Cookie ?? "").includes(`FedAuth=${state.session}`);
       if (url.pathname.endsWith("/AllItems.aspx")) {
-        if (!signedIn) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=xyz&ear_jwk=k&response_type=code%20id_token%20spa_rt`);
+        if (!signedIn) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=xyz`, "nSGt-1=nonce; expires=Fri, 02-Jan-2099 00:00:00 GMT; path=/; SameSite=None; secure; HttpOnly");
         return options.noAccess ? html("Access denied", 403) : html("Documents");
       }
       if (!signedIn) return new Response("{}", { status: 401 });
@@ -126,27 +129,6 @@ describe("signing in to SharePoint", () => {
       expect((await failureOf(client.list())).message).toMatch(/isn't Reichman's/);
       expect(state.log.some((r) => r.url.startsWith(handOver))).toBe(false);
     }
-  });
-
-  it("tries another way when SharePoint turns the sign-in down, without sending the password again", async () => {
-    for (const needs of ["headers", "plain", "firefox", "own name"] as const) {
-      const { client, state } = fakeWorld({ needs });
-      expect((await client.list()).listed).toBeGreaterThan(10_000);
-      expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
-      // An expired session goes straight to the way that worked.
-      state.session = "expired";
-      await client.download("Year A/hw1.pdf");
-    }
-  });
-
-  it("if nothing works, says what was tried with names only, never values", async () => {
-    const { client, state } = fakeWorld({ needs: "impossible" });
-    const { message } = await failureOf(client.list());
-    for (const way of ["as before", "browser headers", "plain answer", "firefox", "own name"]) expect(message).toContain(way);
-    expect(message).toContain("code+id_token");
-    expect(message).toContain("nSGt-1(path=/)");
-    expect(message).not.toMatch(/c0de|secretvalue|S3cret/);
-    expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
   });
 
   it("reports Microsoft's own reason when it refuses", async () => {

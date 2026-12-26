@@ -144,7 +144,7 @@ run("more of Moodle", () => {
     expect(zoom).toContain("https://runi.zoom.us/j/111222333?pwd=abc&x=1");
     expect(zoom).toContain("https://runi.zoom.us/j/444555666");
     expect(zoom).toContain("1 upcoming meeting(s)");
-    expect(zoom).toContain("Algorithms lecture — Mon 26 Oct 11:30 (150 min) — https://runi.zoom.us/j/999888777?pwd=zz");
+    expect(zoom).toContain("Algorithms lecture — Mon 26 Oct 11:30 (150 min) — https://runi.zoom.us/j/999888777?pwd=zz&uname=%D7%93%D7%A0%D7%94%20%D7%9B%D7%94%D7%9F");
     expect(zoom).toContain("Algorithms lecture (last week)");
   });
 
