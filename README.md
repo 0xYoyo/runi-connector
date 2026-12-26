@@ -15,15 +15,15 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 ## Install
 
-Open the **Claude** or **ChatGPT** app on your computer (in ChatGPT, choose **Work**) and send:
+Open the **Claude** or **ChatGPT** app on your computer and send:
 
 > Install this for me: https://github.com/0xYoyo/runi-connector
 
 *(Assistants: follow [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md).)*
 
-ChatGPT installs it by itself. Claude gives you a file to double-click. Then start a new chat and ask *"What's due this week?"* A sign-in page opens once.
+When it's done, start a new chat and ask *"What's due this week?"* A sign-in page opens once.
 
-Use it in any Claude chat. In ChatGPT, use it in **Work**: the plain Chat tab can't reach programs on your computer.
+If ChatGPT can't install it or doesn't see it, switch to **Work** at the top of the app.
 
 **Update:** send the same message again. Nothing updates by itself, on purpose.
 **Remove:** ask the same assistant to remove it.

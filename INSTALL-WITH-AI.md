@@ -2,22 +2,13 @@
 
 The user wants this connector installed. Do it for them. They may not know what a terminal is, so don't give them commands to run, and keep what you say short.
 
-## 1. Do your commands run directly on the user's computer?
+The goal: it works in the chats they normally use, and they do as little as possible.
 
-Check instead of assuming; the apps change. Run `uname -s` (or `ver` on Windows).
+## 1. Try it yourself first
 
-- `Darwin` on a Mac, or Windows itself: **yes**, go to step 2. This is the case in **Work** and **Codex** in the ChatGPT app, and in Claude Code.
-- `Linux` when they use a Mac or Windows, or you can't run commands: **no**. You're in the cloud or in an isolated virtual machine, even if you can read some of their folders. Installing there does nothing for them. This is the case in regular Claude chats and in ChatGPT's Chat tab.
+Look at the tools you have in this chat and try to run the command in step 2 on their computer. If an app asks the user for permission, let it ask. Don't decide in advance that you can't, and don't send the user to another tab or app before you've tried.
 
-**If no, and they use Claude,** send them this, then stop:
-
-> 1. Download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb).
-> 2. Double-click it and click **Install**. Claude shows a general warning for anything installed from a file.
-> 3. Start a new chat and ask "What's due this week?" A sign-in page opens in your browser.
-
-This needs the Claude app on a Mac or Windows computer. It then works in their regular chats.
-
-**If no, and they use ChatGPT,** ask them to open the ChatGPT app on their computer, choose **Work** at the top, and send the same message there.
+One thing to check: `uname -s` (or `ver` on Windows) shows where your commands run. If it says Linux and they use a Mac or Windows, that shell is a sandbox and installing in it won't reach their app. See if another tool of yours reaches the computer. If the app or the user refuses something, don't work around it.
 
 ## 2. Run one command
 
@@ -43,9 +34,16 @@ The command prints which apps it set up. Tell the user:
 
 > Done. Start a new chat and ask "What's due this week?" The first time, a sign-in page opens in your browser.
 
-In ChatGPT it has to be a new **Work** (or Codex) chat; the Chat tab can't use it. If the new chat doesn't see it, or in the Claude app, they quit the app completely and reopen it.
+If the new chat doesn't see it, they quit the app completely and reopen it. Still not there in ChatGPT? Try a chat in **Work**: on 26 December 2026, with a free account, Work saw it and the Chat tab didn't.
 
 Never ask for their password or type it for them. They enter it only on that page.
+
+## Only if you tried and couldn't
+
+Say in one sentence what stopped you, then give the shortest way that's left:
+
+- **Claude app:** download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click **Install**. It then works in regular chats. Claude shows a general warning for anything installed from a file.
+- **ChatGPT app:** send the same message in **Work** (at the top of the app), where installing by itself has worked.
 
 ## Removing it
 
