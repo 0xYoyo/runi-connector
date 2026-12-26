@@ -13,7 +13,7 @@ const SITE = "/sites/ComputerScienceLibrary-StudentsTeam2";
 const CREDS = { username: "student", password: "S3cret-Pass!" };
 const PROB = "Year B/Semester A/Intro To Probability";
 
-interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean; bounces?: number; refused?: boolean }
+interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean; needs?: "headers" | "plain" | "firefox" | "own name" | "impossible"; refused?: boolean }
 
 // A pretend Microsoft + Reichman + SharePoint, reached through the Browser's fetch function.
 function fakeWorld(options: Options = {}) {
@@ -31,7 +31,7 @@ function fakeWorld(options: Options = {}) {
   const html = (body: string, status = 200) => new Response(`<html><body>${body}</body></html>`, { status, headers: { "content-type": "text/html" } });
   const go = (location: string, cookie?: string) => new Response(null, { status: 302, headers: { location, ...(cookie ? { "set-cookie": cookie } : {}) } });
   const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
-  let bounces = options.bounces ?? 0;
+  let plain = false;
   let signedInAtMicrosoft = false;
   const toSharePoint = () => (signedInAtMicrosoft = true) && html(options.refused ? `<form method="POST" action="${SP}/_forms/default.aspx"><input type="hidden" name="error" value="login_required"/><input type="hidden" name="error_description" value="AADSTS50058: secret details"/></form>` : `<form method="POST" name="hiddenform" action="${SP}/_forms/default.aspx"><input type="hidden" name="code" value="c0de"/><input type="hidden" name="id_token" value="t"/><noscript><input type="submit"/></noscript></form>`);
 
@@ -44,6 +44,7 @@ function fakeWorld(options: Options = {}) {
 
     if (url.origin === MS) {
       if (url.pathname === "/tenant/oauth2/authorize") {
+        plain = !url.searchParams.has("ear_jwk") && !(url.searchParams.get("response_type") ?? "").includes("spa_rt");
         if (!url.searchParams.has("sso_reload")) return page("BssoInterrupt", { urlPost: `${url.pathname}${url.search}&sso_reload=True`, oPostParams: {} });
         if (!url.searchParams.has("domain_hint")) return page("ConvergedSignIn", {});
         if (signedInAtMicrosoft) return toSharePoint();
@@ -75,13 +76,15 @@ function fakeWorld(options: Options = {}) {
     }
     if (url.origin === SP) {
       if (url.pathname === "/_forms/default.aspx" && method === "POST") {
-        if (bounces-- > 0) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=again`, "nSGt-1=x; path=/");
+        const agent = headers["User-Agent"] ?? "";
+        const ok = { headers: headers.Origin === MS && headers["Sec-Fetch-Mode"] === "navigate", plain, firefox: agent.includes("Firefox"), "own name": agent === "reichman-courses-connector", impossible: false }[options.needs ?? "none" as never] ?? true;
+        if (!ok) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=again&ear_jwk=k&response_type=code%20id_token%20spa_rt`, "nSGt-1=secretvalue; path=/");
         state.session = `fed${++state.sessions}`;
         return go(`${SP}${SITE}/Shared%20Documents/Forms/AllItems.aspx`, `FedAuth=${state.session}; path=/; secure; HttpOnly`);
       }
       const signedIn = state.session !== "" && (headers.Cookie ?? "").includes(`FedAuth=${state.session}`);
       if (url.pathname.endsWith("/AllItems.aspx")) {
-        if (!signedIn) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=xyz`);
+        if (!signedIn) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=xyz&ear_jwk=k&response_type=code%20id_token%20spa_rt`);
         return options.noAccess ? html("Access denied", 403) : html("Documents");
       }
       if (!signedIn) return new Response("{}", { status: 401 });
@@ -125,17 +128,24 @@ describe("signing in to SharePoint", () => {
     }
   });
 
-  it("finishes when SharePoint asks for a second round, without sending the password again", async () => {
-    const { client, state } = fakeWorld({ bounces: 1 });
-    expect((await client.list()).listed).toBeGreaterThan(10_000);
-    expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
+  it("tries another way when SharePoint turns the sign-in down, without sending the password again", async () => {
+    for (const needs of ["headers", "plain", "firefox", "own name"] as const) {
+      const { client, state } = fakeWorld({ needs });
+      expect((await client.list()).listed).toBeGreaterThan(10_000);
+      expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
+      // An expired session goes straight to the way that worked.
+      state.session = "expired";
+      await client.download("Year A/hw1.pdf");
+    }
   });
 
-  it("stops when SharePoint keeps refusing, naming fields and cookies but no values", async () => {
-    const { client, state } = fakeWorld({ bounces: 99 });
+  it("if nothing works, says what was tried with names only, never values", async () => {
+    const { client, state } = fakeWorld({ needs: "impossible" });
     const { message } = await failureOf(client.list());
-    expect(message).toContain("fields code,id_token; cookies nSGt-1");
-    expect(message).not.toMatch(/c0de|nSGt-1=x|S3cret/);
+    for (const way of ["as before", "browser headers", "plain answer", "firefox", "own name"]) expect(message).toContain(way);
+    expect(message).toContain("code+id_token");
+    expect(message).toContain("nSGt-1(path=/)");
+    expect(message).not.toMatch(/c0de|secretvalue|S3cret/);
     expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
   });
 

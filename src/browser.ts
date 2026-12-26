@@ -178,12 +178,19 @@ export interface TraceEntry {
 }
 
 export class Browser {
+  /**
+   * Send what a browser adds when a page opens or a form is posted (Origin, Sec-Fetch-*). Some
+   * services use these to check that a sign-in form really came from the login page.
+   */
+  navigationHeaders = false;
+  /** Called with every response's Set-Cookie headers (for diagnosing a sign-in). */
+  onCookies?: (url: URL, setCookies: string[], status: number) => void;
   readonly jar = new CookieJar();
   readonly trace: TraceEntry[] = [];
 
   constructor(
     private readonly fetchFn: FetchFn = (input, init) => steadyFetch(input, init),
-    private readonly userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+    public userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   ) {}
 
   async request(
@@ -217,6 +224,15 @@ export class Browser {
       // Never leak a query string (it can hold tokens) through Referer.
       if (init.referer) headers.Referer = init.referer.split(/[?#]/)[0];
       if (body !== undefined && contentType) headers["Content-Type"] = contentType;
+      if (this.navigationHeaders && init.json === undefined) {
+        const from = init.referer ? new URL(init.referer) : null;
+        headers["Upgrade-Insecure-Requests"] = "1";
+        headers["Sec-Fetch-Dest"] = "document";
+        headers["Sec-Fetch-Mode"] = "navigate";
+        headers["Sec-Fetch-Site"] = !from ? "none" : from.origin === parsed.origin ? "same-origin" : "cross-site";
+        if (from && method !== "GET") headers.Origin = from.origin;
+        if (from && from.origin !== parsed.origin) headers.Referer = `${from.origin}/`;
+      }
 
       const response = await this.fetchFn(currentUrl, {
         method,
@@ -225,7 +241,9 @@ export class Browser {
         redirect: "manual",
       });
 
-      this.jar.store(parsed, getSetCookies(response.headers));
+      const setCookies = getSetCookies(response.headers);
+      this.jar.store(parsed, setCookies);
+      this.onCookies?.(parsed, setCookies, response.status);
       this.trace.push({ method, host: parsed.host, path: parsed.pathname, status: response.status });
 
       const location = response.headers.get("location");

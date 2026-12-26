@@ -89,6 +89,13 @@ Unofficial remote MCP server (Cloudflare Worker) that lets Reichman University s
 
 - Every request goes through `steadyFetch` (time limit, one retry after a dropped connection). Only GETs and Moodle `_get_` functions may be repeated; never passwords, submissions, posts or uploads. Don't call `fetch` directly for a remote service.
 
+## Installing in other apps (v1.8.4, extension/server/install.ts)
+
+- Owner's goal: ONE install path for everyone; don't add options to the README.
+- `install` also registers the Claude desktop app in `claude_desktop_config.json` (macOS `~/Library/Application Support/Claude`; Windows `%LOCALAPPDATA%\Claude-Data`, else `%APPDATA%\Claude`). Skipped if the .mcpb is installed (tools would appear twice); an unreadable config is never rewritten.
+- Plugins: a plugin's local server doesn't load in regular Claude chats (claude.com/docs/plugins/platform-support), so there is no plugin.
+- Gemini for Mac runs local MCP servers inside its sandbox (third-party reports: no securityd/Keychain, exec errors), so the stdio registration used elsewhere isn't expected to work; not added until tested live.
+
 ## Notes
 
 - `MOODLE_BASE` is per academic year (`https://moodle.runi.ac.il/2027`); update every October.

@@ -8,7 +8,7 @@
 
 import { parseForms, type Browser, type Page } from "./browser";
 import { microsoftStep } from "./microsoft-login";
-import { LoginError, navigateThroughLogin, type Credentials } from "./reichman-login";
+import { isReichmanHost, LoginError, navigateThroughLogin, WRONG_DETAILS, type Credentials } from "./reichman-login";
 
 export const LIBRARY_HOST = "https://postidcac.sharepoint.com";
 const SITE = "/sites/ComputerScienceLibrary-StudentsTeam2";
@@ -40,8 +40,33 @@ const JSON_HEADERS = { Accept: "application/json;odata=nometadata" };
 
 class SessionEnded extends Error {}
 
+interface Round {
+  name: string;
+  headers: boolean; // send Origin / Sec-Fetch-* like a browser
+  plainAnswer?: boolean; // ask Microsoft for the ordinary, unencrypted answer
+  agent?: string;
+}
+const ROUNDS: Round[] = [
+  { name: "as before", headers: false },
+  { name: "browser headers", headers: true },
+  { name: "plain answer", headers: true, plainAnswer: true },
+  { name: "firefox", headers: true, agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0" },
+  { name: "own name", headers: false, agent: "reichman-courses-connector" },
+];
+
+const shortName = (name: string) => name.slice(0, 10);
+// "nSGt-AB12(/ ; Secure ; SameSite=None)": a cookie's name and settings, without its value.
+function describeCookie(header: string): string {
+  const [pair, ...settings] = header.split(";").map((part) => part.trim());
+  const empty = pair.endsWith("=") ? "[empty]" : "";
+  return `${shortName(pair.split("=")[0])}${empty}(${settings.filter((x) => /^(path|domain|expires|max-age|samesite|partitioned)/i.test(x)).join("; ")})`;
+}
+
 export class SharePointClient {
   private authed = false;
+  private goodRound: Round | null = null;
+  /** Which way of signing in SharePoint accepted (shown by connector_status). */
+  roundUsed = "";
   private signingIn: Promise<void> | null = null;
   private index: { at: number; value: Promise<LibraryIndex> } | null = null;
 
@@ -57,42 +82,82 @@ export class SharePointClient {
     this.signingIn ??= this.lock(async () => {
       const creds = this.credentials();
       if (!creds) throw new Error("Not connected to Reichman.");
-      const host = new URL(this.host).host;
-      const handed: string[] = [];
-      const walk = () =>
-        navigateThroughLogin(
-          this.browser,
-          `${this.host}${encodeURI(ROOT)}/Forms/AllItems.aspx`,
-          creds,
-          (page) => {
-            const url = new URL(page.url);
-            if (url.host !== host || !/\/AllItems\.aspx$|\/AccessDenied\.aspx$/i.test(url.pathname)) return false;
-            if (page.status === 403 || /AccessDenied/i.test(url.pathname)) throw noAccess();
-            return page.status === 200;
-          },
-          30,
-          async (page) => {
-            // Names only, never values: what was handed to SharePoint, in case it isn't accepted.
-            const handOver = parseForms(page.text(), page.url).find((f) => new URL(f.action).host === host);
-            if (handOver) handed.push(`fields ${Object.keys(handOver.fields).join(",") || "none"}; cookies ${this.browser.jar.namesFor(new URL(handOver.action)).join(",") || "none"}`);
-            if (handed.length > 2) throw new LoginError("unexpected_page", `SharePoint didn't accept the sign-in (${handed.join(" | ")}).`, true);
-            return microsoftStep(this.browser, page);
-          },
-          8, // SharePoint may ask for a second round, which passes the same Microsoft pages again
-        );
-      this.browser.jar.clear();
-      try {
-        await walk();
-      } catch (error) {
-        // My RUNI's gateway sometimes ties a session to another service. Start clean once, but
-        // never after the password was sent.
-        if (!(error instanceof LoginError) || error.code !== "unexpected_page" || error.afterPassword) throw error;
-        this.browser.jar.clear();
-        await walk();
-      }
+      await this.signInRounds(creds);
       this.authed = true;
     }).finally(() => (this.signingIn = null));
     return this.signingIn;
+  }
+
+  // SharePoint can turn down a valid sign-in from Microsoft and ask again. The password is sent in
+  // the first round only: Microsoft remembers the sign-in, so later rounds need none. Each round
+  // presents the sign-in a little differently until SharePoint takes it.
+  private async signInRounds(creds: Credentials) {
+    const browser = this.browser;
+    const host = new URL(this.host).host;
+    const ownAgent = browser.userAgent;
+    const notes: string[] = [];
+    let cookies: string[] = [];
+    browser.jar.clear();
+    const traceStart = browser.trace.length;
+    const passwordSent = () => browser.trace.slice(traceStart).some((t) => t.method === "POST" && isReichmanHost(t.host.split(":")[0]));
+    // For the error message: names and settings of SharePoint's cookies, never their values.
+    browser.onCookies = (url, set, status) => {
+      if (url.host === host) cookies.push(`${url.pathname.split("/").pop()} ${status}: ${set.map(describeCookie).join(" ") || "no cookies"}`);
+    };
+    try {
+      for (const how of this.goodRound ? [this.goodRound, ...ROUNDS.filter((r) => r !== this.goodRound)] : ROUNDS) {
+        browser.navigationHeaders = how.headers;
+        browser.userAgent = how.agent ?? ownAgent;
+        cookies = [];
+        let handed = "";
+        const walk = () =>
+          navigateThroughLogin(
+            browser,
+            `${this.host}${encodeURI(ROOT)}/Forms/AllItems.aspx`,
+            creds,
+            (page) => {
+              const url = new URL(page.url);
+              if (url.host !== host || !/\/AllItems\.aspx$|\/AccessDenied\.aspx$/i.test(url.pathname)) return false;
+              if (page.status === 403 || /AccessDenied/i.test(url.pathname)) throw noAccess();
+              return page.status === 200;
+            },
+            20,
+            async (page) => {
+              const forms = parseForms(page.text(), page.url);
+              if (passwordSent() && forms.some((f) => f.inputs.some((i) => i.type === "password")) && !WRONG_DETAILS.test(page.text())) {
+                throw new LoginError("unexpected_page", "Reichman asked for the password a second time, so it wasn't sent again.", true);
+              }
+              const handOver = forms.find((f) => new URL(f.action).host === host);
+              if (handOver && handed) throw new LoginError("unexpected_page", "turned down", true);
+              if (handOver) handed = `sent ${Object.keys(handOver.fields).join("+")} with cookies ${browser.jar.namesFor(new URL(handOver.action)).map(shortName).join("+") || "none"}`;
+              return microsoftStep(browser, page, how.plainAnswer);
+            },
+            8,
+          );
+        try {
+          try {
+            await walk();
+          } catch (error) {
+            // My RUNI's gateway sometimes ties a session to another service. Start clean once, but
+            // never after the password was sent.
+            if (!(error instanceof LoginError) || error.code !== "unexpected_page" || passwordSent()) throw error;
+            browser.jar.clear();
+            await walk();
+          }
+          this.goodRound = how;
+          this.roundUsed = `${how.name}${notes.length ? ` (after: ${notes.join(" | ")})` : ""}`;
+          return;
+        } catch (error) {
+          if (!(error instanceof LoginError) || error.code !== "unexpected_page" || !passwordSent()) throw error;
+          notes.push(`${how.name}: ${error.message.slice(0, 700)}; ${handed || "nothing sent"}; ${cookies.slice(0, 5).join(", ")}`);
+        }
+      }
+    } finally {
+      browser.onCookies = undefined;
+      browser.navigationHeaders = this.goodRound?.headers ?? false;
+      browser.userAgent = this.goodRound?.agent ?? ownAgent;
+    }
+    throw new LoginError("unexpected_page", `SharePoint turned down the sign-in in every way tried: ${notes.join(" | ")}`, true);
   }
 
   private async withSession<T>(run: () => Promise<T>): Promise<T> {

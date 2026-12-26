@@ -13,38 +13,29 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 **Unofficial student project. Not affiliated with or endorsed by Reichman University.**
 
-## Install — Claude Desktop (no terminal)
+## Install
 
-1. Install the free **Claude Desktop** app (Mac or Windows).
-2. Download **`reichman-courses.mcpb`** from the [latest release](https://github.com/0xYoyo/runi-connector/releases/latest) and double-click it. Click Install.
-3. A sign-in page opens in your browser. Enter your Reichman username and password (it's checked on the spot). Add Piazza on the next step if you use it, or skip.
-4. In any chat: *"list my courses"*, *"what's due this week?"*
+Works with the **Claude** app, the **ChatGPT** app and **Claude Code**, on Mac and Windows. One command sets up all the ones you have.
 
-To sign in again, change your login, or add Piazza later, ask Claude to **"connect my Reichman account"** (the `connect_account` tool reopens the sign-in page).
+1. Install [Node.js](https://nodejs.org) (the LTS button). Skip this if you have it.
+2. Open **Terminal** (Mac) or **PowerShell** (Windows), paste this, press Enter:
 
-**Updates are manual, on purpose.** The connector never downloads or runs new code by itself. To update, download the latest `reichman-courses.mcpb` from the releases page and double-click it. Your login stays saved.
+   ```sh
+   npx -y reichman-courses-connector@latest install
+   ```
 
-## Install — ChatGPT app (Codex)
+3. Quit Claude / ChatGPT completely, reopen, and ask *"What's due this week?"* A sign-in page opens once.
 
-Needs [Node.js](https://nodejs.org) (the LTS installer, once). Then, in the ChatGPT desktop app, open **Codex** and send this message:
+In ChatGPT, ask inside **Codex**.
 
-> Run `npx -y reichman-courses-connector@latest install` and tell me what it printed.
+**Update:** run the same command again. Nothing updates by itself, on purpose.
+**Remove:** `npx -y reichman-courses-connector uninstall`
 
-Codex runs it (approve when asked). It registers the connector with the ChatGPT app. Quit ChatGPT completely and reopen it. The first time you ask about your courses, the same sign-in page opens in your browser. If you already signed in from Claude on this computer, it reuses that login. To update later, send the same message again.
+### Only use Claude and don't want a terminal?
 
-To remove it: `npx -y reichman-courses-connector uninstall`.
+Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest), double-click it, click Install.
 
-## Install — Claude Code (terminal)
-
-The same one-liner also registers it with Claude Code (all projects) if Claude Code is installed. Ask Claude Code to run it, or run it yourself:
-
-```sh
-npx -y reichman-courses-connector@latest install
-```
-
-Then start a new Claude Code session (or check with `/mcp`).
-
-Both installs run the same npm package; the .mcpb is just the double-click wrapper Claude Desktop needs.
+**About the red warning:** Claude shows "will grant access to everything on your computer" for extensions installed from a file. It's a general notice, not something it found in this one. The connector does run on your computer with your permissions, like any app you install, so here is what it does with them: it signs in to Reichman's sites and Piazza, saves course files where you ask, and submits or posts something only after you approve it. Your password stays in your computer's password store. All the code is in this repository.
 
 ## What it can do
 

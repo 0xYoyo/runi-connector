@@ -600,6 +600,7 @@ async function main() {
         `Connector version: ${runningVersion()}`,
         `Reichman: ${reichman}${ref.session ? `; Moodle signed in (${ref.session.props.moodleBase})` : ""}`,
         `Piazza: ${piazzaState}`,
+        ...(libraryClient?.roundUsed ? [`SharePoint library: signed in, ${libraryClient.roundUsed}`] : []),
         updatesLine(),
         lastProblem ? `Last sign-in problem (${lastProblem.at}): ${lastProblem.message}` : "No sign-in problems since the connector started.",
       ];
