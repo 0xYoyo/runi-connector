@@ -15,22 +15,25 @@ It can also **submit an assignment or post in a course forum**, but never on its
 
 ## Install
 
-Open the **ChatGPT** app on your computer, choose **Work** at the top, and send the line for the app you want it in:
+Do this in the app you want to use it in, on your computer:
 
-> Install this in Claude: https://github.com/0xYoyo/runi-connector
+- **Claude:** open the **Code** tab, choose **Local** and any folder.
+- **ChatGPT:** choose **Work** at the top.
 
-> Install this in ChatGPT: https://github.com/0xYoyo/runi-connector
+Then send:
+
+> Install this for me: https://github.com/0xYoyo/runi-connector
 
 *(Assistants: follow [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md).)*
 
-Then quit that app completely, reopen it, and ask *"What's due this week?"* A sign-in page opens once.
+When it's done, quit the app completely, reopen it, and ask *"What's due this week?"* A sign-in page opens once.
 
-In Claude it works in every chat. In ChatGPT it works in **Work**, not yet in Chat ([a ChatGPT bug](https://github.com/openai/codex/issues/38162)).
+That tab is only for installing in Claude: afterwards it works in your normal Claude chats. In ChatGPT keep using **Work**; it doesn't reach the Chat tab yet ([a ChatGPT bug](https://github.com/openai/codex/issues/38162)).
 
 **Update:** send the same message again. Nothing updates by itself, on purpose.
 **Remove:** ask the same assistant to remove it.
 
-### No ChatGPT app? Install it in Claude yourself
+### Free Claude plan (no Code tab)?
 
 Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click Install.
 

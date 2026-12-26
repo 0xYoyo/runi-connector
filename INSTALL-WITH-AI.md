@@ -12,7 +12,7 @@ One thing to check: `uname -s` (or `ver` on Windows) shows where your commands r
 
 ## 2. Run one command
 
-Install only in the app they asked for. The names are `claude` (the Claude app), `chatgpt` (the ChatGPT app) and `claude-code`; you can give several. If they didn't say, use the app you're in, and say in one line that you can add it to the others. You can install into another app from here: ChatGPT can add it to the Claude app.
+Install only in the app they asked for. The names are `claude` (the Claude app), `chatgpt` (the ChatGPT app) and `claude-code`; you can give several. If they didn't say, use only the app you're in: from Claude's Code tab that's `claude`, which covers its normal chats and the Code tab; from ChatGPT it's `chatgpt`. Then say in one line that you can add it to the other app too.
 
 It gets Node.js by itself if it's missing, needs no administrator password, and is safe to run again.
 
@@ -44,9 +44,9 @@ Never ask for their password or type it for them. They enter it only on that pag
 
 Say in one sentence what stopped you, then give the shortest way that's left:
 
-- **They want it in Claude and have the ChatGPT app:** they send "Install this in Claude" with the same link in ChatGPT's **Work** tab. No file, no warning.
-- **They want it in Claude only:** download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it, click **Install**. Claude shows a general warning for anything installed from a file.
-- **They want it in ChatGPT:** send the same message in the **Work** tab.
+- **Claude, paid plan:** they open the **Code** tab in the Claude app, choose **Local** and any folder, and send the same message there. No file, no warning, and afterwards it works in their normal chats.
+- **Claude, free plan:** they download [this file](https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb), double-click it and click **Install**. Claude shows a general warning for anything installed from a file.
+- **ChatGPT:** they send the same message in the **Work** tab.
 
 Use one way, not two, or the tools appear twice in Claude.
 
