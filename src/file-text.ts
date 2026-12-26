@@ -86,7 +86,7 @@ function docx(bytes: ArrayBuffer): FileText {
   const zip = unzip(bytes, (n) => /^word\/(document|footnotes|endnotes)\.xml$|^word\/media\//.test(n));
   const images = Object.keys(zip).filter((n) => n.startsWith("word/media/")).length;
   const text = ["document", "footnotes", "endnotes"].map((n) => clean(xmlText(part(zip, `word/${n}.xml`)))).filter(Boolean).join("\n\n");
-  return { text, note: images ? `Word document; it also has ${images} picture(s), which can't be shown as text` : "Word document" };
+  return { text, note: images ? `Word document; WARNING: it also has ${images} picture(s) (sometimes equations), which can't be shown as text. Download the file to see them` : "Word document" };
 }
 
 function pptx(bytes: ArrayBuffer): FileText {

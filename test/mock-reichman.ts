@@ -234,7 +234,7 @@ export function startMockReichman(
       if (fn === "core_calendar_get_action_events_by_timesort")
         return json({ events: [{ name: "HW1 is due", timesort: Math.floor(Date.now() / 1000) + 86400, course: { fullname: "אלגוריתמים" } }] });
       if (fn === "gradereport_user_get_grade_items")
-        return json({ usergrades: [{ gradeitems: [{ itemname: "HW1", itemtype: "mod", gradeformatted: "95.00", rangeformatted: "0–100", percentageformatted: "95.00 %", feedback: "" }] }] });
+        return json({ usergrades: [{ gradeitems: [{ itemname: "HW1", itemtype: "mod", gradeformatted: "95.00", rangeformatted: "0&ndash;100", percentageformatted: "95.00 %", feedback: "" }, { itemname: "HW2", itemtype: "mod", gradeformatted: "97.00", rangeformatted: "0&ndash;100", feedback: "" }] }] });
       return json({ exception: "x", errorcode: "unknownfunction", message: `mock has no ${fn}` });
     }
     // Google Drive's direct download: public files come back as the file; private ones as a sign-in page.

@@ -72,6 +72,12 @@ run("more of Moodle", () => {
     expect(quiz).toContain("Good job");
   });
 
+  it("Moodle grades show a readable range, and no 'undefined' when there's no percentage", async () => {
+    const grades = await call("get_my_grades", { course: "77" });
+    expect(grades).toContain("HW1: 95.00 (range 0–100, 95.00 %)");
+    expect(grades).toContain("HW2: 97.00 (range 0–100)");
+  });
+
   it("what's new and attendance", async () => {
     expect(await call("whats_new", { days: 7 })).toContain("Week 1 - Graphs: configuration, fileareas");
     const att = await call("get_attendance", { course: "77" });

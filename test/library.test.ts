@@ -13,7 +13,7 @@ const SITE = "/sites/ComputerScienceLibrary-StudentsTeam2";
 const CREDS = { username: "student", password: "S3cret-Pass!" };
 const PROB = "Year B/Semester A/Intro To Probability";
 
-interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean }
+interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean }
 
 // A pretend Microsoft + Reichman + SharePoint, reached through the Browser's fetch function.
 function fakeWorld(options: Options = {}) {
@@ -42,12 +42,20 @@ function fakeWorld(options: Options = {}) {
 
     if (url.origin === MS) {
       if (url.pathname === "/tenant/oauth2/authorize") {
-        if (!url.searchParams.has("sso_reload")) return page("BssoInterrupt", { urlPost: input });
+        if (!url.searchParams.has("sso_reload")) return page("BssoInterrupt", { urlPost: `${url.pathname}${url.search}&sso_reload=True`, oPostParams: {} });
         if (!url.searchParams.has("domain_hint")) return page("ConvergedSignIn", {});
         return page("redirect.2.0", { desktopSso: { failureRedirectUrl: options.handOver ?? "https://fs365.runi.ac.il/adfs/ls/?username=&wa=wsignin1.0&wctx=abc" } });
       }
       if (url.pathname === "/login.srf" && method === "POST") {
         expect(new URLSearchParams(body).get("wresult")).toBe('<t:Token a="1">ok</t:Token>');
+        // Microsoft probes again here and has the page re-post what it just received (seen live).
+        if (!url.searchParams.has("sso_reload")) {
+          return page("BssoInterrupt", {
+            urlPost: `${options.resendTo ?? ""}/login.srf?sso_reload=True`,
+            oPostParams: { wa: "wsignin1.0", wresult: "&lt;t:Token a=&quot;1&quot;&gt;ok&lt;/t:Token&gt;", wctx: "abc" },
+          });
+        }
+        if (options.unknownPage) return page("SomethingNew", {});
         if (options.mfa) return page("ConvergedTFA", {});
         return options.kmsi ? page("KmsiInterrupt", { urlPost: "/kmsi", sCtx: "ctx1", sFT: "flow1", canary: "can1", sessionId: "s1" }) : toSharePoint();
       }
@@ -111,6 +119,19 @@ describe("signing in to SharePoint", () => {
       expect((await failureOf(client.list())).message).toMatch(/isn't Reichman's/);
       expect(state.log.some((r) => r.url.startsWith(handOver))).toBe(false);
     }
+  });
+
+  it("never re-posts the sign-in outside Microsoft", async () => {
+    const { client, state } = fakeWorld({ resendTo: "https://evil.example" });
+    expect((await failureOf(client.list())).message).toMatch(/Unexpected Microsoft form address/);
+    expect(state.log.some((r) => r.url.includes("evil"))).toBe(false);
+  });
+
+  it("an unknown Microsoft page is named with the route to it, without any sign-in data", async () => {
+    const { message } = await failureOf(fakeWorld({ unknownPage: true }).client.list());
+    expect(message).toContain("SomethingNew");
+    expect(message).toContain("POST login.microsoftonline.com/login.srf 200");
+    expect(message).not.toMatch(/Token|S3cret|wctx|\?/);
   });
 
   it("a wrong password is reported as one and tried once; a second step and a missing permission are named", async () => {

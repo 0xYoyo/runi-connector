@@ -8,6 +8,15 @@
 import type { Browser } from "./browser";
 import { testMode } from "./test-mode";
 
+// Zoom lists its times in UTC with no label ("2026-12-30 07:45:00" is the 09:45 class; checked
+// against the timetable 2026-12-26). Shown in Israel time. Any other format is left as it is.
+export function israelTime(value: string): string {
+  if (!/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(value)) return value;
+  return new Date(`${value.replace(" ", "T")}Z`).toLocaleString("en-GB", {
+    timeZone: "Asia/Jerusalem", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
 export interface ZoomMeeting {
   topic: string;
   when: string;
@@ -45,7 +54,7 @@ function toMeeting(item: Record<string, unknown>): ZoomMeeting {
   const duration = pick(item, ["duration"]);
   return {
     topic: String(pick(item, ["topic", "title", "meetingTopic", "name"]) ?? "(untitled)"),
-    when: `${when ?? ""}${duration ? ` (${duration} min)` : ""}`.trim(),
+    when: `${israelTime(String(when ?? ""))}${duration ? ` (${duration} min)` : ""}`.trim(),
     joinUrl: typeof url === "string" && /^https:\/\/[\w.-]*zoom\.us\//.test(url) ? url : number ? `https://zoom.us/j/${String(number).replace(/\D/g, "")}` : null,
     meetingNumber: number ? String(number) : null,
   };

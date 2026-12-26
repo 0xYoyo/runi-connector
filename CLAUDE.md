@@ -81,7 +81,7 @@ Unofficial remote MCP server (Cloudflare Worker) that lets Reichman University s
 
 - Tools (local only, read-only on SharePoint): browse_library, search_library, read_library_file, download_library_files.
 - The whole library (~10,700 items) is listed via `GetList(...)/items` paging (5,000 per page, `odata.nextLink`) and cached 30 min in memory; browse/search work on that list, and it's checked against SharePoint's `ItemCount`. Never answer from a capped search: completeness is the point.
-- Sign-in has its own Browser. Route: SharePoint → login.microsoftonline.com authorize → fs365.runi.ac.il → my.runi login → `wresult` form → login.srf → (KMSI) → `_forms/default.aspx` (FedAuth cookie). Microsoft's pages move on by script, so `microsoftStep` reads their `$Config`: `domain_hint=post.runi.ac.il` skips the account picker, `failureRedirectUrl` is followed only to HTTPS *.runi.ac.il.
+- Sign-in has its own Browser. Route: SharePoint → login.microsoftonline.com authorize → fs365.runi.ac.il → my.runi login → `wresult` form → login.srf → BssoInterrupt again (re-post its `oPostParams`; seen live 2026-12-26) → (KMSI) → `_forms/default.aspx` (FedAuth cookie). Microsoft's pages move on by script, so `microsoftStep` reads their `$Config`: `domain_hint=post.runi.ac.il` skips the account picker, `failureRedirectUrl` is followed only to HTTPS *.runi.ac.il.
 - download_library_files stops after 40 s per call (the host allows ~60 s) and says how many are left.
 - `src/file-text.ts` reads Office/zip/notebook files for Moodle and the library; .doc/.ppt via extension/server/legacy-office.ts. Not readable: .xls, .rar, scans (reported).
 

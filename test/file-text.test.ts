@@ -68,3 +68,13 @@ describe("file text", () => {
     expect(joined).toBe(full);
   });
 });
+
+describe("display details found on the live account", () => {
+  it("Zoom's UTC times are shown in Israel time, winter and summer; other formats are untouched", async () => {
+    const { israelTime } = await import("../src/zoom");
+    expect(israelTime("2026-12-30 07:45:00")).toMatch(/Wed.*30 Dec 2026.*09:45/);
+    expect(israelTime("2026-07-01 07:45:00")).toMatch(/10:45/);
+    expect(israelTime("2026-12-31 23:30:00")).toMatch(/1 Jan 2027.*01:30/);
+    expect(israelTime("Mon 26 Oct 11:30")).toBe("Mon 26 Oct 11:30");
+  });
+});

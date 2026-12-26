@@ -3,14 +3,16 @@
 //
 // Route (read off the live pages 2026-12-26, signed out):
 //   SharePoint → login.microsoftonline.com /oauth2/authorize
-//     "BssoInterrupt"     a single sign-on probe that reloads the page with sso_reload=true
+//     "BssoInterrupt"     a single sign-on probe; its script then opens `urlPost`, or posts
+//                         `oPostParams` to it (read from Microsoft's BssoInterrupt_Core script)
 //     "ConvergedSignIn"   "pick an account"; skipped by naming the student domain (domain_hint)
 //     "redirect.2.0"      hands over to fs365.runi.ac.il (address in failureRedirectUrl)
-//   → my.runi.ac.il login (the usual one) → form post back to Microsoft
+//   → my.runi.ac.il login (the usual one) → form post back to Microsoft /login.srf
+//     "BssoInterrupt"     again (seen live), this time re-posting the sign-in it just received
 //     "KmsiInterrupt"     "stay signed in?", answered No
 //   → form post to SharePoint /_forms/default.aspx, which sets the session cookies.
 
-import type { Browser, Page } from "./browser";
+import { decodeEntities, type Browser, type Page } from "./browser";
 import { isReichmanHost, LoginError } from "./reichman-login";
 
 export const STUDENT_DOMAIN = "post.runi.ac.il";
@@ -62,6 +64,13 @@ export async function microsoftStep(browser: Browser, page: Page): Promise<Page 
     throw new LoginError("mfa_required", "Microsoft asked for a second verification step, which this connector can't complete.", true);
   }
 
+  // Only ever carry sign-in data between Microsoft's own pages.
+  const microsoftUrl = (address: string) => {
+    const target = new URL(address, page.url);
+    if (target.protocol !== "https:" || target.hostname !== MICROSOFT_HOST) throw new LoginError("unexpected_page", `Unexpected Microsoft form address (${target.host}).`);
+    return target;
+  };
+
   const handOver = findString(config, "failureRedirectUrl");
   if (handOver) {
     const target = new URL(handOver, page.url);
@@ -81,9 +90,18 @@ export async function microsoftStep(browser: Browser, page: Page): Promise<Page 
       flowToken: field("sFT"),
       canary: field("canary"),
     });
-    const target = new URL(field("urlPost") || "/kmsi", page.url);
-    if (target.hostname !== MICROSOFT_HOST) throw new LoginError("unexpected_page", `Unexpected Microsoft form address (${target.host}).`);
-    return browser.request(target.toString(), { method: "POST", body, referer: page.url });
+    return browser.request(microsoftUrl(field("urlPost") || "/kmsi").toString(), { method: "POST", body, referer: page.url });
+  }
+
+  if (/BssoInterrupt/i.test(id) && typeof config.urlPost === "string") {
+    const target = microsoftUrl(decodeEntities(config.urlPost));
+    const resend = Object.entries((config.oPostParams as Record<string, unknown> | null | undefined) ?? {});
+    if (resend.length > 0) {
+      const body = new URLSearchParams(resend.map(([name, value]) => [decodeEntities(name), decodeEntities(String(value ?? ""))]));
+      return browser.request(target.toString(), { method: "POST", body, referer: page.url });
+    }
+    if (/\/oauth2\/authorize$/i.test(target.pathname)) target.searchParams.set("domain_hint", STUDENT_DOMAIN);
+    return browser.request(target.toString());
   }
 
   if (/\/oauth2\/authorize$/i.test(url.pathname) && !(url.searchParams.has("domain_hint") && url.searchParams.has("sso_reload"))) {
@@ -94,5 +112,6 @@ export async function microsoftStep(browser: Browser, page: Page): Promise<Page 
 
   // Name the page, so a change on Microsoft's side can be fixed from the error alone.
   const code = typeof config.iErrorCode === "number" || typeof config.sErrorCode === "string" ? `, code ${config.sErrorCode || config.iErrorCode}` : "";
-  throw new LoginError("unexpected_page", `Microsoft showed a page the connector doesn't know ("${id || "no id"}"${code}).`);
+  const route = browser.trace.slice(-12).map((t) => `${t.method} ${t.host}${t.path} ${t.status}`).join(" → ");
+  throw new LoginError("unexpected_page", `Microsoft showed a page the connector doesn't know ("${id || "no id"}"${code}; route: ${route}).`);
 }

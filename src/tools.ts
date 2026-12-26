@@ -574,7 +574,7 @@ export function buildServer(
       const lines = graded.map((i) => {
         const name = i.itemtype === "course" ? "Course total" : i.itemname ?? "(item)";
         const feedback = htmlToText(i.feedback);
-        return `- ${name}: ${i.gradeformatted} (range ${i.rangeformatted}, ${i.percentageformatted})${feedback ? ` — feedback: ${feedback.slice(0, 300)}` : ""}`;
+        return `- ${name}: ${i.gradeformatted} (${[`range ${htmlToText(i.rangeformatted).replace(/&ndash;/g, "–")}`, i.percentageformatted].filter(Boolean).join(", ")})${feedback ? ` — feedback: ${feedback.slice(0, 300)}` : ""}`;
       });
       return text(`${found.fullname} — grades\n${lines.join("\n")}`);
     }),

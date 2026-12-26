@@ -7,7 +7,7 @@
 // to /logic/api?method=… as JSON with a CSRF-Token header taken from /main/csrf_token.
 // Read-only: list classes, read the feed, read a post, search.
 
-import { parseForms, type Browser } from "./browser";
+import { decodeEntities, parseForms, type Browser } from "./browser";
 import { testMode } from "./test-mode";
 
 export const PIAZZA_HOST = "https://piazza.com";
@@ -34,14 +34,7 @@ export interface PiazzaPost {
 }
 
 function stripHtml(html = ""): string {
-  return html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeEntities(html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")).replace(/\s+/g, " ").trim();
 }
 
 export class PiazzaError extends Error {}

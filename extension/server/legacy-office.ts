@@ -5,8 +5,12 @@ import * as CFB from "cfb";
 export async function legacyOfficeText(bytes: ArrayBuffer, extension: "doc" | "ppt"): Promise<string> {
   const buffer = Buffer.from(bytes);
   if (extension === "doc") {
+    // Equations in old Word files are embedded objects, one folder each under "ObjectPool". They
+    // have no text, so without a warning a formula sheet looks complete while its formulas are gone.
+    const objects = new Set(CFB.read(buffer, { type: "buffer" }).FullPaths.map((p) => p.match(/\/ObjectPool\/([^/]+)/)?.[1]).filter(Boolean)).size;
+    const warning = objects ? `[WARNING: ${objects} equations or other embedded objects in this file can't be shown as text and are MISSING below. Download the file to see them.]\n\n` : "";
     const doc = await new WordExtractor().extract(buffer);
-    return [doc.getBody(), doc.getFootnotes(), doc.getTextboxes()].filter((t) => t.trim()).join("\n\n");
+    return warning + [doc.getBody(), doc.getFootnotes(), doc.getTextboxes()].filter((t) => t.trim()).join("\n\n");
   }
   const entry = CFB.find(CFB.read(buffer, { type: "buffer" }), "PowerPoint Document");
   if (!entry) throw new Error("not a readable PowerPoint file");
