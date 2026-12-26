@@ -61,6 +61,11 @@ export class CookieJar {
     }
   }
 
+  /** Names (never values) of the cookies a URL would get, for error messages. */
+  namesFor(url: URL): string[] {
+    return this.headerFor(url).split("; ").filter(Boolean).map((c) => c.split("=")[0]);
+  }
+
   headerFor(url: URL): string {
     const host = url.hostname.toLowerCase();
     return this.cookies

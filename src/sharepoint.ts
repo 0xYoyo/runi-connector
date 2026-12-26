@@ -6,7 +6,7 @@
 // a folder's contents are always complete. SharePoint also reports its own item count, which is
 // compared with the list.
 
-import type { Browser, Page } from "./browser";
+import { parseForms, type Browser, type Page } from "./browser";
 import { microsoftStep } from "./microsoft-login";
 import { LoginError, navigateThroughLogin, type Credentials } from "./reichman-login";
 
@@ -58,6 +58,7 @@ export class SharePointClient {
       const creds = this.credentials();
       if (!creds) throw new Error("Not connected to Reichman.");
       const host = new URL(this.host).host;
+      const handed: string[] = [];
       const walk = () =>
         navigateThroughLogin(
           this.browser,
@@ -69,8 +70,15 @@ export class SharePointClient {
             if (page.status === 403 || /AccessDenied/i.test(url.pathname)) throw noAccess();
             return page.status === 200;
           },
-          20,
-          (page) => microsoftStep(this.browser, page),
+          30,
+          async (page) => {
+            // Names only, never values: what was handed to SharePoint, in case it isn't accepted.
+            const handOver = parseForms(page.text(), page.url).find((f) => new URL(f.action).host === host);
+            if (handOver) handed.push(`fields ${Object.keys(handOver.fields).join(",") || "none"}; cookies ${this.browser.jar.namesFor(new URL(handOver.action)).join(",") || "none"}`);
+            if (handed.length > 2) throw new LoginError("unexpected_page", `SharePoint didn't accept the sign-in (${handed.join(" | ")}).`, true);
+            return microsoftStep(this.browser, page);
+          },
+          8, // SharePoint may ask for a second round, which passes the same Microsoft pages again
         );
       this.browser.jar.clear();
       try {

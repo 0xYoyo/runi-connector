@@ -12,7 +12,7 @@
 //     "KmsiInterrupt"     "stay signed in?", answered No
 //   → form post to SharePoint /_forms/default.aspx, which sets the session cookies.
 
-import { decodeEntities, type Browser, type Page } from "./browser";
+import { decodeEntities, parseForms, type Browser, type Page } from "./browser";
 import { isReichmanHost, LoginError } from "./reichman-login";
 
 export const STUDENT_DOMAIN = "post.runi.ac.il";
@@ -57,7 +57,16 @@ export async function microsoftStep(browser: Browser, page: Page): Promise<Page 
   if (url.hostname !== MICROSOFT_HOST) return null;
   const html = page.text();
   const config = readConfig(html);
-  if (!config) return null; // a plain auto-submitting form: the general code posts it
+  if (!config) {
+    // A plain auto-submitting form: the general code posts it. If it carries a refusal instead of
+    // a sign-in, SharePoint would only start over, so say what Microsoft said.
+    const answer = parseForms(html, page.url).find((f) => f.fields.error);
+    if (answer) {
+      const code = answer.fields.error_description?.match(/AADSTS\d+/)?.[0];
+      throw new LoginError("unexpected_page", `Microsoft refused the sign-in for SharePoint (${answer.fields.error.slice(0, 60)}${code ? `, ${code}` : ""}).`, true);
+    }
+    return null;
+  }
   const id = pageId(html);
 
   if (/Tfa|ProofUp|Mfa/i.test(id)) {

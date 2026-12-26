@@ -13,7 +13,7 @@ const SITE = "/sites/ComputerScienceLibrary-StudentsTeam2";
 const CREDS = { username: "student", password: "S3cret-Pass!" };
 const PROB = "Year B/Semester A/Intro To Probability";
 
-interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean }
+interface Options { kmsi?: boolean; mfa?: boolean; handOver?: string; wrongPassword?: boolean; noAccess?: boolean; hideOne?: boolean; resendTo?: string; unknownPage?: boolean; bounces?: number; refused?: boolean }
 
 // A pretend Microsoft + Reichman + SharePoint, reached through the Browser's fetch function.
 function fakeWorld(options: Options = {}) {
@@ -31,7 +31,9 @@ function fakeWorld(options: Options = {}) {
   const html = (body: string, status = 200) => new Response(`<html><body>${body}</body></html>`, { status, headers: { "content-type": "text/html" } });
   const go = (location: string, cookie?: string) => new Response(null, { status: 302, headers: { location, ...(cookie ? { "set-cookie": cookie } : {}) } });
   const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
-  const toSharePoint = () => html(`<form method="POST" name="hiddenform" action="${SP}/_forms/default.aspx"><input type="hidden" name="code" value="c0de"/><input type="hidden" name="id_token" value="t"/><noscript><input type="submit"/></noscript></form>`);
+  let bounces = options.bounces ?? 0;
+  let signedInAtMicrosoft = false;
+  const toSharePoint = () => (signedInAtMicrosoft = true) && html(options.refused ? `<form method="POST" action="${SP}/_forms/default.aspx"><input type="hidden" name="error" value="login_required"/><input type="hidden" name="error_description" value="AADSTS50058: secret details"/></form>` : `<form method="POST" name="hiddenform" action="${SP}/_forms/default.aspx"><input type="hidden" name="code" value="c0de"/><input type="hidden" name="id_token" value="t"/><noscript><input type="submit"/></noscript></form>`);
 
   const fetchFn = async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
@@ -44,6 +46,7 @@ function fakeWorld(options: Options = {}) {
       if (url.pathname === "/tenant/oauth2/authorize") {
         if (!url.searchParams.has("sso_reload")) return page("BssoInterrupt", { urlPost: `${url.pathname}${url.search}&sso_reload=True`, oPostParams: {} });
         if (!url.searchParams.has("domain_hint")) return page("ConvergedSignIn", {});
+        if (signedInAtMicrosoft) return toSharePoint();
         return page("redirect.2.0", { desktopSso: { failureRedirectUrl: options.handOver ?? "https://fs365.runi.ac.il/adfs/ls/?username=&wa=wsignin1.0&wctx=abc" } });
       }
       if (url.pathname === "/login.srf" && method === "POST") {
@@ -72,6 +75,7 @@ function fakeWorld(options: Options = {}) {
     }
     if (url.origin === SP) {
       if (url.pathname === "/_forms/default.aspx" && method === "POST") {
+        if (bounces-- > 0) return go(`${MS}/tenant/oauth2/authorize?client_id=sp&state=again`, "nSGt-1=x; path=/");
         state.session = `fed${++state.sessions}`;
         return go(`${SP}${SITE}/Shared%20Documents/Forms/AllItems.aspx`, `FedAuth=${state.session}; path=/; secure; HttpOnly`);
       }
@@ -119,6 +123,26 @@ describe("signing in to SharePoint", () => {
       expect((await failureOf(client.list())).message).toMatch(/isn't Reichman's/);
       expect(state.log.some((r) => r.url.startsWith(handOver))).toBe(false);
     }
+  });
+
+  it("finishes when SharePoint asks for a second round, without sending the password again", async () => {
+    const { client, state } = fakeWorld({ bounces: 1 });
+    expect((await client.list()).listed).toBeGreaterThan(10_000);
+    expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
+  });
+
+  it("stops when SharePoint keeps refusing, naming fields and cookies but no values", async () => {
+    const { client, state } = fakeWorld({ bounces: 99 });
+    const { message } = await failureOf(client.list());
+    expect(message).toContain("fields code,id_token; cookies nSGt-1");
+    expect(message).not.toMatch(/c0de|nSGt-1=x|S3cret/);
+    expect(state.log.filter((r) => r.body.includes("password=")).length).toBe(1);
+  });
+
+  it("reports Microsoft's own reason when it refuses", async () => {
+    const { message } = await failureOf(fakeWorld({ refused: true }).client.list());
+    expect(message).toContain("login_required, AADSTS50058");
+    expect(message).not.toContain("secret details");
   });
 
   it("never re-posts the sign-in outside Microsoft", async () => {

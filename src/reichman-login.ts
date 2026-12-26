@@ -120,6 +120,8 @@ export async function navigateThroughLogin(
   maxSteps = 15,
   /** Handles pages of another sign-in service on the way (see microsoft-login.ts); null = not one of them. */
   otherService?: (page: Page) => Promise<Page | null>,
+  /** How often the same page may come back before it counts as a loop. */
+  maxVisits = 3,
 ): Promise<Page> {
   const traceStart = browser.trace.length;
   let page = await browser.request(startUrl);
@@ -137,7 +139,7 @@ export async function navigateThroughLogin(
     if (page.customSchemeRedirect || isDone(page)) return page;
     const here = new URL(page.url);
     visited.push(here.host + here.pathname);
-    if (visited.filter((v) => v === visited[visited.length - 1]).length > 3) {
+    if (visited.filter((v) => v === visited[visited.length - 1]).length > maxVisits) {
       throw new LoginError("unexpected_page", `The login went in circles (${route()}).`, Boolean(passwordHost));
     }
 
