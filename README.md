@@ -39,6 +39,10 @@ Download [`reichman-courses.mcpb`](https://github.com/0xYoyo/runi-connector/rele
 
 **About the red warning:** Claude shows "will grant access to everything on your computer" for extensions installed from a file. It's a general notice, not something it found in this one. The connector does run on your computer with your permissions, like any app you install, so here is what it does with them: it signs in to Reichman's sites and Piazza, saves course files where you ask, and submits or posts something only after you approve it. Your password stays in your computer's password store. All the code is in this repository.
 
+## Optional macOS desktop widget
+
+On macOS 14 or later, add upcoming Moodle deadlines to your desktop through **Edit Widgets**. The medium widget can also show a relevant Piazza update when Piazza is connected. The optional per-user installer includes the connector and its runtimes. [Install the widget or build a signed installer](macos-widget/README.md).
+
 ## What it can do
 
 Moodle: list courses, read the syllabus (grade formula, AI policy, attendance, reading list), browse course contents, read files (PDF, Word, PowerPoint, Excel, code, zip), **save course files to a folder on your computer** (e.g. *"download this week's slides into Desktop/Year 2/Algorithms"*), upcoming deadlines, assignments, Moodle grades, announcements, search materials.
