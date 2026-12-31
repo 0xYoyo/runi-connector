@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reichman Courses</title>
+<meta name="description" content="Ask your AI app about your own Reichman University courses.">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<style>
+:root{color-scheme:light;--ink:#14171f;--soft:#525a69;--line:#dfe3ea;--fill:#f3f5f9;--accent:#1d56d8;--accent-dark:#1746b4;--tint:#dfe8fd}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ol{margin:0;padding:0}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;font-weight:650}
+
+.hero{display:grid;gap:40px;padding-top:20px;padding-bottom:56px}
+h1{font-size:clamp(34px,4.3vw,56px);line-height:1.08;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+.lead{margin-top:16px;font-size:clamp(18px,1.5vw,20px);color:var(--soft);max-width:31em}
+#choose{margin-top:32px;font-size:20px;line-height:1.3}
+.apps{display:grid;gap:12px;margin-top:14px}
+.app{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:12px 22px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:19px;font-weight:650;text-decoration:none;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.app:hover{border-color:var(--accent);background:#eef3fe;color:var(--accent)}
+.app.active{border-color:var(--accent);background:var(--accent);color:#fff}
+.app.active:hover{background:var(--accent-dark);color:#fff}
+.app small{font-size:14px;font-weight:500;color:var(--soft)}
+.app.active small{color:#dbe6fe}
+.app:active{transform:translateY(1px)}
+
+.side{display:grid;gap:20px;scroll-margin:16px}
+.side>*{background:var(--fill);border-radius:20px;padding:24px 20px}
+.side h2{font-size:22px;line-height:1.25;letter-spacing:-.015em}
+.sync-note{margin-top:8px;font-size:15.5px;color:var(--soft)}
+.chat{display:grid;gap:12px;margin:0}
+.chat figcaption{color:var(--soft);font-size:15px}
+.ask,.answer{padding:12px 16px;border-radius:16px}
+.ask{justify-self:end;max-width:88%;background:var(--tint);border-bottom-right-radius:4px}
+.answer{justify-self:start;max-width:94%;background:#fff;border-bottom-left-radius:4px}
+.answer b{font-weight:650}
+.answer ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.answer li span{display:block;color:var(--soft);font-size:16px}
+
+.seg-bar{display:inline-flex;gap:4px;margin-top:16px;padding:4px;border-radius:12px;background:#e5e9f2}
+.seg{border:0;border-radius:9px;padding:9px 16px;background:transparent;color:var(--soft);font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.seg.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+
+.steps{list-style:none;counter-reset:s;display:grid;gap:20px;margin-top:20px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:14px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-size:16px;font-weight:650}
+.steps b{display:block;font-size:18px;line-height:1.35;padding-top:3px;font-weight:650}
+.steps span{display:block;margin-top:3px;color:var(--soft);font-size:15.5px}
+.note{margin-top:16px;font-size:15.5px;color:var(--soft)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 18px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:650;text-decoration:none}
+.btn:hover{background:var(--accent-dark)}
+.btn.alt{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+.btn.alt:hover{background:#eef3fe}
+.ext{flex:none;width:15px;height:15px}
+.get{display:inline-flex;align-items:center;min-height:42px;font-size:15px}
+.copy{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px;padding:8px 8px 8px 14px;border-radius:12px;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.copy span{flex:1 1 200px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.copy button{min-height:40px;min-width:84px;padding:0 14px;border:0;border-radius:9px;background:var(--accent);color:#fff;font:650 15px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.copy button:hover{background:var(--accent-dark)}
+
+.alt-way{margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.alt-way summary{min-height:44px;padding:6px 0;font-size:15.5px;font-weight:600;color:var(--ink)}
+.alt-body{display:grid;gap:12px;padding-top:10px;font-size:15px;color:var(--soft)}
+.alt-body strong{color:var(--ink)}
+
+.questions{border-top:1px solid var(--line)}
+.questions .wrap{display:grid;gap:12px;padding-top:44px;padding-bottom:44px}
+.questions h2{font-size:26px;line-height:1.2;letter-spacing:-.02em}
+details{border-bottom:1px solid var(--line)}
+.alt-way{border-bottom:0}
+summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:14px 0;font-size:18px;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 6px 0 0;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+[open]>summary::after{transform:rotate(225deg);margin-top:6px}
+.fold{display:grid;gap:12px;padding-bottom:24px;color:var(--soft);max-width:42em}
+.fold strong{color:var(--ink);font-weight:650}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15.5px}
+footer .wrap{padding-top:24px;padding-bottom:40px}
+footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}
+
+@media (min-width:600px){.side>*{padding:32px}}
+@media (min-width:900px){
+  .wrap{padding:0 40px}
+  header .wrap{min-height:76px}
+  .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:start;padding-top:36px;padding-bottom:88px;min-height:600px}
+  .questions .wrap{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:72px;padding-top:64px;padding-bottom:64px}
+  .questions details:first-child summary{padding-top:0;min-height:48px}
+  .questions h2{padding-top:1px}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header><div class="wrap">Reichman Courses</div></header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <h1>Ask AI about your Reichman courses</h1>
+    <p class="lead">Your deadlines, grades, exams, lecture transcripts, course files and submissions, in the AI app you already use. In Hebrew or English.</p>
+    <h2 id="choose">Choose your AI app</h2>
+    <!-- Without JavaScript these links open directly. With JS, choosing an app reveals the steps first. -->
+    <div class="apps">
+      <a class="app" data-app="claude" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=Reichman%20Courses&amp;connectorUrl=https%3A%2F%2Fruni-connector-141293008469.me-west1.run.app%2Fmcp"><span>Claude</span><small>Free, Pro &amp; Max</small></a>
+      <a class="app" data-app="chatgpt" href="https://chatgpt.com/plugins"><span>ChatGPT</span><small>Free, Plus &amp; Pro</small></a>
+      <a class="app" data-app="gemini" href="https://gemini.google.com/customize/connectors?mcp_url=https%3A%2F%2Fruni-connector-141293008469.me-west1.run.app%2Fmcp"><span>Gemini</span><small>Free, Pro &amp; Ultra</small></a>
+    </div>
+  </div>
+
+  <div class="side" id="side">
+    <figure class="chat" id="example">
+      <figcaption>Example</figcaption>
+      <p class="ask">What&rsquo;s due this week?</p>
+      <div class="answer">Two things:
+        <ul>
+          <li><b>Statistics, exercise 4</b><span>Tuesday at 23:59</span></li>
+          <li><b>Marketing, case summary</b><span>Thursday at 18:00</span></li>
+        </ul>
+      </div>
+      <p class="ask">What did the lecturer say about the exam?</p>
+      <p class="answer">It covers weeks 1 to 6, and you can bring one page of notes. That was 42 minutes into the last lecture.</p>
+    </figure>
+
+    <section class="next" data-next="claude" aria-labelledby="next-claude">
+      <h2 id="next-claude" tabindex="-1">Connect to Claude</h2>
+      <p class="sync-note">Connect once. Works everywhere: Claude desktop app, browser, and phone (Free, Pro, Max &amp; Team).</p>
+      <ol class="steps">
+        <li>
+          <div>
+            <b>Open the pre-filled setup</b>
+            <span>Sign in to Claude if asked, then press <strong>Continue</strong> and <strong>Add</strong>. Claude shows a standard notice for custom connectors.</span>
+            <div class="actions">
+              <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=Reichman%20Courses&amp;connectorUrl=https%3A%2F%2Fruni-connector-141293008469.me-west1.run.app%2Fmcp">Open Claude setup<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+            </div>
+          </div>
+        </li>
+        <li><div><b>Press Connect</b><span>Sign in once with your Reichman account.</span></div></li>
+        <li><div><b>Ask &ldquo;what&rsquo;s due this week?&rdquo;</b><span>Start any new chat on your computer or phone.</span></div></li>
+      </ol>
+      <details class="alt-way" data-computer>
+        <summary>Other ways to add on a computer (inside the Claude app)</summary>
+        <div class="alt-body">
+          <p><strong>Add inside the Claude desktop app (syncs to phone too):</strong> opens Connectors in the Claude app and copies the address. Press <em>Add</em>, choose <em>Add custom connector</em>, and paste.</p>
+          <div class="actions" style="margin-top:0">
+            <a class="btn alt" href="claude://claude.ai/customize/connectors" data-copy-mcp>Open Claude app &amp; copy address<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+          </div>
+          <p><strong>Or run locally on this computer (your password never leaves your computer, only works while this computer is on):</strong> Pro &amp; Max plans: <a href="claude://code/new?q=Install%20this%20for%20me%3A%20https%3A%2F%2Fgithub.com%2F0xYoyo%2Fruni-connector">open Claude Code with install message</a>. Free plan: <a href="https://github.com/0xYoyo/runi-connector/releases/latest/download/reichman-courses.mcpb">download installer (.mcpb)</a>. Use either the account connection above or the local install, <strong>not both at once</strong>.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="next" data-next="chatgpt" aria-labelledby="next-chatgpt">
+      <h2 id="next-chatgpt" tabindex="-1">Connect to ChatGPT</h2>
+      <div class="seg-bar" role="tablist" aria-label="ChatGPT plan">
+        <button type="button" class="seg on" role="tab" aria-selected="true" data-gpt-plan="paid">Plus, Pro or Edu</button>
+        <button type="button" class="seg" role="tab" aria-selected="false" data-gpt-plan="free">Free plan</button>
+      </div>
+
+      <div data-gpt-view="paid">
+        <p class="sync-note">Connect once. Works everywhere: ChatGPT desktop app, browser, and phone.</p>
+        <ol class="steps">
+          <li>
+            <div>
+              <b>Open ChatGPT Plugins</b>
+              <span>Press <strong>+</strong>, then choose <strong>Add custom MCP server</strong>.</span>
+              <div class="actions">
+                <a class="btn" data-computer href="codex://plugins" data-copy-mcp>Open ChatGPT app &amp; copy address<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+                <a class="btn" data-phone href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Open ChatGPT Plugins<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+                <a class="get" data-computer href="https://chatgpt.com/plugins" target="_blank" rel="noopener">or open chatgpt.com/plugins</a>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <b>Paste the address</b>
+              <span>Name it <strong>Reichman Courses</strong>, paste the address, tick the confirmation box, and press <strong>Create</strong>.</span>
+              <div class="copy"><span>https://runi-connector-141293008469.me-west1.run.app/mcp</span><button type="button">Copy</button></div>
+            </div>
+          </li>
+          <li><div><b>Connect and sign in</b><span>Sign in once with your Reichman account, then ask &ldquo;what&rsquo;s due this week?&rdquo;</span></div></li>
+        </ol>
+        <p class="note" data-computer>Don&rsquo;t see <em>Add custom MCP server</em> on your plan? Switch to <strong>Free plan</strong> above to install it in the ChatGPT desktop app&rsquo;s Work tab instead.</p>
+      </div>
+
+      <div data-gpt-view="free" hidden>
+        <div data-computer>
+          <p class="sync-note">Works free on Mac and Windows inside the ChatGPT desktop app&rsquo;s <strong>Work</strong> tab (ChatGPT in the browser doesn&rsquo;t have a Work tab).</p>
+          <ol class="steps">
+            <li>
+              <div>
+                <b>Open ChatGPT Work</b>
+                <span>The install message is already typed. Press <strong>Enter</strong> and allow permission if asked.</span>
+                <div class="actions">
+                  <a class="btn" href="codex://threads/new?mode=work&amp;prompt=Install%20this%20for%20me%3A%20https%3A%2F%2Fgithub.com%2F0xYoyo%2Fruni-connector">Open ChatGPT Work<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+                  <a class="get" href="https://chatgpt.com/download" target="_blank" rel="noopener">Get the ChatGPT app</a>
+                </div>
+              </div>
+            </li>
+            <li><div><b>Wait until it finishes</b><span>Then open a new chat inside the <strong>Work</strong> tab.</span></div></li>
+            <li><div><b>Ask &ldquo;what&rsquo;s due this week?&rdquo;</b><span>A Reichman sign-in page opens once on your first question.</span></div></li>
+          </ol>
+        </div>
+        <p class="note" data-phone>ChatGPT&rsquo;s free plan only supports custom connectors on a Mac or Windows computer (in the ChatGPT app&rsquo;s Work tab). On a phone, you can use the free plan of Claude or Gemini instead.</p>
+      </div>
+    </section>
+
+    <section class="next" data-next="gemini" aria-labelledby="next-gemini">
+      <h2 id="next-gemini" tabindex="-1">Connect to Gemini</h2>
+      <p class="sync-note">Connect once. Works on Gemini web, Mac app, and phone (Free, Pro &amp; Ultra).</p>
+      <ol class="steps">
+        <li>
+          <div>
+            <b>Open the pre-filled setup</b>
+            <span>Sign in to Google if asked, then press <strong>Next</strong>.</span>
+            <div class="actions">
+              <a class="btn" target="_blank" rel="noopener" href="https://gemini.google.com/customize/connectors?mcp_url=https%3A%2F%2Fruni-connector-141293008469.me-west1.run.app%2Fmcp">Open Gemini setup<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+            </div>
+          </div>
+        </li>
+        <li><div><b>Sign in with your Reichman account</b><span>You&rsquo;ll return to Gemini automatically.</span></div></li>
+        <li><div><b>Ask &ldquo;@Reichman what&rsquo;s due this week?&rdquo;</b><span>Include <strong>@Reichman</strong> in your first message of a new Gemini chat (including <strong>Task</strong> mode in the Gemini Mac app, which can also save files straight to your computer) so Gemini turns the connector on.</span></div></li>
+      </ol>
+      <details class="alt-way" data-computer>
+        <summary>Prefer adding it inside the Gemini Mac app?</summary>
+        <div class="alt-body">
+          <div class="actions" style="margin-top:0">
+            <a class="btn alt" href="googlegemini://?target=customize" data-copy-mcp>Open Gemini app &amp; copy address<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+          </div>
+          <p>Click <strong>Connectors</strong> at the top, press <strong>+ Custom</strong>, choose <strong>Cloud MCP</strong>, name it <em>Reichman Courses</em>, and paste the address:</p>
+          <div class="copy"><span>https://runi-connector-141293008469.me-west1.run.app/mcp</span><button type="button">Copy</button></div>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<section class="questions">
+  <div class="wrap">
+  <h2>Questions</h2>
+  <div>
+  <details>
+    <summary>What can it do?</summary>
+    <div class="fold">
+      <p>Read your courses, syllabi (grading formulas and AI policies), slides, PDFs and Office files, upcoming deadlines, Moodle and official Student Info Station grades, exam dates, weekly class timetable, Panopto lecture transcripts, Piazza posts, and the CS students&rsquo; past-exam library. It can also submit assignments and post in forums after showing you an exact preview and getting your OK.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Can it download and organize course files straight into folders on my computer?</summary>
+    <div class="fold">
+      <p>Reading any course file works automatically in every chat and on your phone. On a computer, your AI can also save and organize files straight into your folders automatically in the <strong>Claude desktop app</strong> (with local file access or in <strong>Task / Code</strong>), the <strong>Work</strong> tab in ChatGPT, or <strong>Task</strong> mode in the Gemini Mac app.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Is my password safe?</summary>
+    <div class="fold">
+      <p>Yes. You sign in on a dedicated connection page, never inside a chat. Your login is encrypted, never stored in any password database, and used only to sign in to Reichman (and Piazza, if connected) for you.</p>
+      <p>Nothing is ever submitted or posted without showing you a preview and getting your OK first, and you can disconnect anytime in your AI app.</p>
+      <p><a href="https://runi-connector-141293008469.me-west1.run.app/privacy">Privacy policy</a> &middot; <a href="https://runi-connector-141293008469.me-west1.run.app/terms">Terms of use</a></p>
+    </div>
+  </details>
+  <details>
+    <summary>Does it cost anything?</summary>
+    <div class="fold"><p>No. It is free and works on the free plans of Claude, Gemini, and ChatGPT (in the ChatGPT computer app&rsquo;s Work tab). Claude&rsquo;s free plan allows one custom connector.</p></div>
+  </details>
+  </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <p>Made by a student. Not affiliated with Reichman University. Always verify important dates, grades and submissions on the official university sites.</p>
+  <a href="https://runi-connector-141293008469.me-west1.run.app/privacy">Privacy</a><a href="https://runi-connector-141293008469.me-west1.run.app/terms">Terms</a><a href="https://github.com/0xYoyo/runi-connector">Source code</a>
+</div></footer>
+
+<script>
+{
+const MCP_URL = "https://runi-connector-141293008469.me-west1.run.app/mcp";
+
+const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+const byId = (id) => document.getElementById(id);
+const agent = navigator.userAgent;
+const isMac = /Macintosh/.test(agent);
+const phone = /Android|iPhone|iPad|iPod|Mobile/.test(agent) || (isMac && navigator.maxTouchPoints > 1);
+
+const copy = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } };
+const panel = (app) => document.querySelector(`[data-next=${app}]`);
+
+const showNext = (app) => {
+  byId("example").hidden = true;
+  all(".app").forEach((b) => {
+    const active = b.dataset.app === app;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
+  all(".next").forEach((s) => { s.hidden = s !== panel(app); });
+  byId(`next-${app}`).focus({ preventScroll: true });
+  const box = byId("side").getBoundingClientRect();
+  if (box.top < 0 || box.bottom > innerHeight) byId("side").scrollIntoView({ block: innerWidth < 900 ? "start" : "nearest" });
+};
+
+for (const button of all(".app")) {
+  button.setAttribute("role", "button");
+  button.setAttribute("aria-pressed", "false");
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    showNext(button.dataset.app);
+  });
+}
+
+all(".next").forEach((s) => { s.hidden = true; });
+all("[data-computer]").forEach((e) => { e.hidden = phone; });
+all("[data-phone]").forEach((e) => { e.hidden = !phone; });
+
+for (const tab of all("[data-gpt-plan]")) {
+  tab.addEventListener("click", () => {
+    const plan = tab.dataset.gptPlan;
+    all("[data-gpt-plan]").forEach((t) => {
+      const on = t.dataset.gptPlan === plan;
+      t.classList.toggle("on", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    all("[data-gpt-view]").forEach((v) => { v.hidden = v.dataset.gptView !== plan; });
+  });
+}
+
+for (const link of all("[data-copy-mcp]")) link.addEventListener("click", () => {
+  void copy(MCP_URL);
+  const original = link.innerHTML;
+  link.textContent = "Address copied. Opening app...";
+  setTimeout(() => (link.innerHTML = original), 2500);
+});
+
+for (const button of all(".copy button")) button.addEventListener("click", async () => {
+  const text = button.previousElementSibling;
+  const done = await copy(text.textContent);
+  if (!done) getSelection().selectAllChildren(text);
+  button.textContent = done ? "Copied" : "Selected";
+  setTimeout(() => (button.textContent = "Copy"), 2000);
+});
+}
+</script>
+</body>
+</html>
